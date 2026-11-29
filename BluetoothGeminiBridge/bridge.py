@@ -17,7 +17,7 @@ except ImportError as e:
     raise SystemExit(1)
 
 # Use the native Windows certificate store for TLS verification.
-# This keeps certificate verification enabled.
+# Certificate verification remains enabled.
 truststore.inject_into_ssl()
 
 MODEL = "gemini-2.5-flash"
@@ -38,7 +38,7 @@ def ask_gemini(question, api_key):
         if not candidates:
             return "Gemini returned no answer: " + json.dumps(result, ensure_ascii=False)[:900]
         parts = candidates[0].get("content", {}).get("parts", [])
-        answer = "\\n".join(p.get("text", "") for p in parts if p.get("text"))
+        answer = "\n".join(p.get("text", "") for p in parts if p.get("text"))
         return answer or "Gemini returned an empty response."
     except urllib.error.HTTPError as e:
         details = e.read().decode("utf-8", "replace")[:900]
@@ -82,17 +82,17 @@ def main():
                 continue
             try:
                 question = base64.b64decode(raw.strip()).decode("utf-8")
-                print("\\nQuestion:", question[:180])
+                print("\nQuestion:", question[:180])
                 answer = ask_gemini(question, key)
-                print("Gemini result:", answer[:500].replace("\\n", " "))
+                print("Gemini result:", answer[:500].replace("\n", " "))
             except Exception as e:
                 answer = "Bridge error: " + str(e)
-            payload = base64.b64encode(answer.encode("utf-8")) + b"\\n"
+            payload = base64.b64encode(answer.encode("utf-8")) + b"\n"
             ser.write(payload)
             ser.flush()
             print("Response sent to phone.")
     except KeyboardInterrupt:
-        print("\\nStopping...")
+        print("\nStopping...")
     finally:
         ser.close()
 
