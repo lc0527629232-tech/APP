@@ -20,7 +20,7 @@ import java.util.UUID;
 import android.util.Base64;
 
 public class MainActivity extends Activity {
-    private static final UUID SERVICE_UUID = UUID.fromString("7f2d8b10-6d5a-4c6b-9a21-3b8e4d5f6012");
+    private static final UUID SERVICE_UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
     private BluetoothAdapter adapter;
     private BluetoothSocket socket;
     private LinearLayout messages;
