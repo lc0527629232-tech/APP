@@ -1,12 +1,11 @@
 @echo off
 chcp 65001 >nul
-title Gemini Bluetooth Bridge
-py -3.10 -m pip install --user pybluez2
+title Gemini Bluetooth Bridge - Windows 11
+py -3 -m pip install --user pyserial
 if errorlevel 1 (
-  echo.
-  echo Could not install pybluez2. Install Python 3.10 64-bit and try again.
+  echo Could not install pyserial. Install Python 3 from python.org and try again.
   pause
   exit /b 1
 )
-py -3.10 bridge.py
+py -3 bridge.py
 pause
