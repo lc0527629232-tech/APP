@@ -11,7 +11,8 @@ jobs:
       - name: Restore Helen web app
         run: |
           mkdir -p app/src/main/assets/www
-          gzip -dc app/src/main/assets/www/index.html.gz > app/src/main/assets/www/index.html
+          base64 -d app/src/main/assets/www/index.html.gz > /tmp/helen.html.gz
+          gzip -dc /tmp/helen.html.gz > app/src/main/assets/www/index.html
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
