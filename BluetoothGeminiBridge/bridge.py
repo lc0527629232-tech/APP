@@ -9,10 +9,16 @@ import ssl
 
 try:
     import serial
-except ImportError:
-    print("Missing pyserial. Run: py -3 -m pip install --user pyserial")
+    import truststore
+except ImportError as e:
+    print("Missing dependency:", e)
+    print("Run: py -3 -m pip install --user pyserial truststore")
     input("Press Enter to close...")
     raise SystemExit(1)
+
+# Use the native Windows certificate store for TLS verification.
+# This keeps certificate verification enabled.
+truststore.inject_into_ssl()
 
 MODEL = "gemini-2.5-flash"
 API_URL = "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent"
@@ -26,24 +32,26 @@ def ask_gemini(question, api_key):
         method="POST"
     )
     try:
-        # Use Windows' trusted root certificates. This also supports a trusted
-        # organization/network inspection certificate installed in Windows.
-        ssl_context = ssl.create_default_context()
-        with urllib.request.urlopen(req, timeout=90, context=ssl_context) as response:
+        with urllib.request.urlopen(req, timeout=90) as response:
             result = json.loads(response.read().decode("utf-8"))
         candidates = result.get("candidates") or []
         if not candidates:
             return "Gemini returned no answer: " + json.dumps(result, ensure_ascii=False)[:900]
         parts = candidates[0].get("content", {}).get("parts", [])
-        answer = "\n".join(p.get("text", "") for p in parts if p.get("text"))
+        answer = "\\n".join(p.get("text", "") for p in parts if p.get("text"))
         return answer or "Gemini returned an empty response."
     except urllib.error.HTTPError as e:
         details = e.read().decode("utf-8", "replace")[:900]
         return "Gemini HTTP error " + str(e.code) + ": " + details
+    except urllib.error.URLError as e:
+        reason = getattr(e, "reason", e)
+        if isinstance(reason, ssl.SSLCertVerificationError):
+            return ("SSL CERTIFICATE ERROR: Windows still cannot verify the certificate. "
+                    "Check Windows date/time and whether antivirus, proxy, or network filtering "
+                    "is intercepting HTTPS. Details: " + repr(reason))
+        return "Gemini URL error: " + repr(reason)
     except ssl.SSLCertVerificationError as e:
-        return ("SSL CERTIFICATE ERROR: Windows could not verify Google's certificate. "
-                "Check Windows date/time and whether your network filtering/antivirus "
-                "requires its root certificate to be installed in Windows. Details: " + str(e))
+        return "SSL CERTIFICATE ERROR: " + repr(e)
     except Exception as e:
         return "Gemini connection error: " + repr(e)
 
@@ -65,7 +73,7 @@ def main():
         print("Check Windows Bluetooth Incoming COM port and close other programs using it.")
         input("Enter to close..."); return
     print("Listening on", port, "- keep this window open.")
-    print("TLS certificate verification uses the Windows trusted certificate store.")
+    print("TLS certificate verification is enabled via the Windows certificate store.")
     print("Pair the phone with this PC, open the app and connect.")
     try:
         while True:
@@ -74,17 +82,17 @@ def main():
                 continue
             try:
                 question = base64.b64decode(raw.strip()).decode("utf-8")
-                print("\nQuestion:", question[:180])
+                print("\\nQuestion:", question[:180])
                 answer = ask_gemini(question, key)
-                print("Gemini result:", answer[:500].replace("\n", " "))
+                print("Gemini result:", answer[:500].replace("\\n", " "))
             except Exception as e:
                 answer = "Bridge error: " + str(e)
-            payload = base64.b64encode(answer.encode("utf-8")) + b"\n"
+            payload = base64.b64encode(answer.encode("utf-8")) + b"\\n"
             ser.write(payload)
             ser.flush()
             print("Response sent to phone.")
     except KeyboardInterrupt:
-        print("\nStopping...")
+        print("\\nStopping...")
     finally:
         ser.close()
 
