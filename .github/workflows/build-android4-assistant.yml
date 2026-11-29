@@ -24,7 +24,7 @@ jobs:
       - name: Install Android SDK 33
         run: sdkmanager "platforms;android-33" "build-tools;33.0.2"
       - name: Build debug APK
-        run: gradle -p Android4Assistant assembleDebug
+        run: ./gradlew -p Android4Assistant assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
