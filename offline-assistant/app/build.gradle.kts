@@ -8,6 +8,13 @@ android {
     compileSdk = 36
     ndkVersion = "27.2.12479018"
 
+    packaging {
+        jniLibs {
+            pickFirsts += setOf("**/libggml-base.so", "**/libggml-cpu.so", "**/libggml*.so")
+            excludes += setOf("lib/arm64-v8a/**", "lib/x86/**", "lib/x86_64/**")
+        }
+    }
+
     defaultConfig {
         applicationId = "il.co.offline.hebrewassistant"
         minSdk = 26
