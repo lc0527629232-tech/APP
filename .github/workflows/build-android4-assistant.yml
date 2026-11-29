@@ -36,7 +36,8 @@ jobs:
           curl -fsSL https://services.gradle.org/distributions/gradle-7.5.1-bin.zip -o "$RUNNER_TEMP/gradle.zip"
           unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
       - name: Build debug APK
-        run: "$RUNNER_TEMP/gradle-7.5.1/bin/gradle" -p Android4Assistant assembleDebug
+        run: |
+          "$RUNNER_TEMP/gradle-7.5.1/bin/gradle" -p Android4Assistant assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
