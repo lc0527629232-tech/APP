@@ -1,30 +1,23 @@
-# Gemini Bluetooth Bridge for Android 4
+# Gemini Bluetooth Bridge for Windows 11 + Android 4
 
-This project has two parts:
-- Android app: sends a question over Bluetooth Classic (RFCOMM).
-- Windows PC bridge: receives the question, calls Gemini over the PC's internet connection, and sends the answer back over Bluetooth.
+The phone uses Bluetooth Classic Serial Port Profile (SPP). Windows exposes the paired phone link as an incoming Bluetooth COM port. This avoids needing a custom Bluetooth server library on Windows.
 
 ## Requirements
-- Android phone with Android 4.1.2/API 16 or newer and Bluetooth Classic.
-- Windows 10/11 PC with Bluetooth.
-- Internet on the PC.
-- Gemini API key.
-- Python 3.10 64-bit on Windows.
+- Windows 11 PC with Bluetooth Classic SPP support/driver
+- Android 4.1.2+ phone with Bluetooth
+- Python 3 installed on Windows
+- Gemini API key; the PC needs internet
 
-## First-time setup
-1. Install Python 3.10 (64-bit) on the PC and enable "Add Python to PATH".
-2. Download this repository branch and open the folder `BluetoothGeminiBridge`.
-3. Double-click `start_bridge.bat`. It installs the Bluetooth library and asks for the Gemini API key.
-4. Pair the phone with the PC in the Bluetooth settings on both devices.
-5. Leave the black bridge window open.
-6. Install and open the Android APK. Tap "חיבור למחשב", choose the paired PC, and send a test question.
+## Windows 11 setup
+1. Pair the phone and PC using Settings > Bluetooth & devices > Add device > Bluetooth. Keep the devices paired.
+2. Open Control Panel > Hardware and Sound > Devices and Printers.
+3. Open Bluetooth settings / More Bluetooth settings, then the COM Ports tab.
+4. Choose Add > Incoming (device initiates the connection). Windows should create an incoming COM port, e.g. COM5. Record the port number.
+5. Open this folder and double-click start_bridge.bat.
+6. Enter the incoming COM port (for example COM5) and paste the Gemini API key. The key is used only during this run.
+7. Keep the bridge window open. Open the Android app, tap "חיבור למחשב", select the paired PC and send a question.
 
-## Notes
-- The API key is entered on the PC and is not stored in the Android app.
-- The PC must remain awake, online, and within Bluetooth range.
-- This uses Bluetooth Classic RFCOMM, not Bluetooth Low Energy.
-- If Windows Firewall asks for permission, allow Python on Private networks.
-- Bluetooth driver support for RFCOMM server mode varies by PC. If pairing works but the app cannot connect, the PC's Bluetooth stack/driver may not expose an RFCOMM server.
+If the COM Ports tab or Incoming option is missing, the PC Bluetooth driver may not support Bluetooth SPP server mode. Install the PC manufacturer's Bluetooth driver or use a USB Bluetooth adapter that supports SPP.
 
-## Build the Android APK
-The GitHub Actions workflow named "Build Android 4 Bluetooth Gemini APK" compiles the app for minSdk 16. Download the artifact from the workflow run after it completes.
+## Security
+The Gemini API key is entered on the PC and is not stored in the Android app. The PC must remain online and awake.
