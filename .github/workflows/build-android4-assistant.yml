@@ -31,8 +31,12 @@ jobs:
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-33" "build-tools;33.0.2"
+      - name: Install Gradle 7.5.1
+        run: |
+          curl -fsSL https://services.gradle.org/distributions/gradle-7.5.1-bin.zip -o "$RUNNER_TEMP/gradle.zip"
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
       - name: Build debug APK
-        run: ./gradlew -p Android4Assistant assembleDebug
+        run: "$RUNNER_TEMP/gradle-7.5.1/bin/gradle" -p Android4Assistant assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
