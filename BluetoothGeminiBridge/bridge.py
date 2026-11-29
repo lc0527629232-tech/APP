@@ -6,6 +6,8 @@ import os
 import sys
 import urllib.request
 import urllib.error
+import ssl
+import certifi
 
 try:
     import serial
@@ -23,7 +25,8 @@ def ask_gemini(question, api_key):
         data=json.dumps(body).encode("utf-8"),
         headers={"Content-Type": "application/json"}, method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=90) as response:
+        ssl_context = ssl.create_default_context(cafile=certifi.where())
+        with urllib.request.urlopen(req, timeout=90, context=ssl_context) as response:
             result = json.loads(response.read().decode("utf-8"))
         return result["candidates"][0]["content"]["parts"][0].get("text", "Gemini returned an empty response.")
     except urllib.error.HTTPError as e:
