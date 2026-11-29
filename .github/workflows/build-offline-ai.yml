@@ -1,0 +1,65 @@
+name: Build offline Hebrew AI APK
+
+on:
+  push:
+    branches:
+      - offline-ai-32bit
+    paths:
+      - "offline-assistant/**"
+      - ".github/workflows/build-offline-ai.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-armv7:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK and NDK packages
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" \
+            "ndk;27.2.12479018" "ndk;25.2.9519653" "cmake;3.22.1"
+          yes | sdkmanager --licenses
+
+      - name: Fetch pinned native engines
+        run: bash offline-assistant/scripts/bootstrap.sh
+
+      - name: Build ARMv7 APK
+        run: gradle --no-daemon --stacktrace -p offline-assistant assembleDebug
+
+      - name: Verify 32-bit native libraries
+        run: |
+          APK="offline-assistant/app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK"
+          unzip -l "$APK" | grep -E 'lib/armeabi-v7a/lib(smollm_v7a|whisper_vfpv4|whisper)\.so'
+          if unzip -l "$APK" | grep -q 'lib/arm64-v8a/'; then
+            echo "Unexpected 64-bit library found in the APK"
+            exit 1
+          fi
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: OfflineHebrewAssistant-ARMv7-APK
+          path: offline-assistant/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
