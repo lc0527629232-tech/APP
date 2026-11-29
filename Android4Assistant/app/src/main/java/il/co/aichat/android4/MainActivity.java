@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(16, 14, 12, 14);
         header.setBackground(shape(Color.WHITE, 22));
-        header.setElevation(5);
+
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
         TextView title = text("העוזר האישי", 22, ink, true);
@@ -99,7 +99,7 @@ public class MainActivity extends Activity {
         composer.setGravity(Gravity.CENTER_VERTICAL);
         composer.setPadding(8, 8, 8, 8);
         composer.setBackground(shape(Color.WHITE, 22));
-        composer.setElevation(4);
+
         question = new EditText(this);
         question.setTextSize(15);
         question.setSingleLine(false);
