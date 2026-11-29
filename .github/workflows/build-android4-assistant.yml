@@ -23,7 +23,7 @@ jobs:
         with:
           packages: platform-tools
       - name: Install Android platform
-        run: sdkmanager "platforms;android-33" "build-tools;33.0.2"
+        run: sdkmanager "platforms;android-28" "build-tools;28.0.3"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
