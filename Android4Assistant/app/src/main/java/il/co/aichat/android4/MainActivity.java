@@ -62,7 +62,6 @@ public class MainActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.rgb(246, 248, 252));
         root.setPadding(14, 12, 14, 10);
-        root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
 
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -228,6 +227,10 @@ public class MainActivity extends Activity {
                 c = (HttpURLConnection)url.openConnection();
                 c.setConnectTimeout(25000); c.setReadTimeout(45000);
                 c.setRequestMethod("POST"); c.setDoOutput(true);
+                if (c instanceof HttpsURLConnection) {
+                    try { ((HttpsURLConnection)c).setSSLSocketFactory(SSLContext.getInstance("TLSv1.2").getSocketFactory()); }
+                    catch (Exception ignored) { }
+                }
                 c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
                 if ("GPT".equals(service)) c.setRequestProperty("Authorization", "Bearer " + key);
                 byte[] data = body.toString().getBytes("UTF-8");
