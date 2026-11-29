@@ -16,13 +16,13 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.core.content.ContextCompat
+import androidx.activity.result.contract.ActivityResultContracts
 import com.whispercpp.whisper.WhisperContext
 import io.shubham0204.smollm.SmolLM
 import kotlinx.coroutines.CoroutineScope
@@ -41,6 +41,9 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val prefs by lazy { getSharedPreferences("offline_assistant", MODE_PRIVATE) }
+    private val requestMicPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) toggleRecording() else toast("נדרשת הרשאת מיקרופון לזיהוי דיבור")
+    }
 
     private lateinit var root: LinearLayout
     private lateinit var statusView: TextView
@@ -62,7 +65,6 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val PICK_LLM = 7101
         private const val PICK_WHISPER = 7102
-        private const val REQUEST_MIC = 7103
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -134,10 +136,7 @@ class MainActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
-        chatScroll.addView(chatArea, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.WRAP_CONTENT
-        ))
+        chatScroll.addView(chatArea)
         val scrollParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         )
@@ -287,7 +286,7 @@ class MainActivity : ComponentActivity() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
             PackageManager.PERMISSION_GRANTED
         ) {
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_MIC)
+            requestMicPermission.launch(Manifest.permission.RECORD_AUDIO)
             return
         }
 
@@ -541,21 +540,6 @@ class MainActivity : ComponentActivity() {
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<String>,
-        grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_MIC) {
-            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                toggleRecording()
-            } else {
-                toast("נדרשת הרשאת מיקרופון לזיהוי דיבור")
-            }
-        }
-    }
 
     override fun onDestroy() {
         recording = false
