@@ -1,0 +1,33 @@
+name: Build Android 4 Assistant APK
+
+on:
+  push:
+    branches: [ android4-personal-assistant ]
+    paths:
+      - 'Android4Assistant/**'
+      - '.github/workflows/build-android4-assistant.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android SDK 33
+        run: sdkmanager "platforms;android-33" "build-tools;33.0.2"
+      - name: Build debug APK
+        run: gradle -p Android4Assistant assembleDebug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android4-Personal-Assistant-APK
+          path: Android4Assistant/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
