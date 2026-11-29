@@ -3,16 +3,14 @@
 import base64
 import json
 import os
-import sys
 import urllib.request
 import urllib.error
 import ssl
-import certifi
 
 try:
     import serial
 except ImportError:
-    print("Missing pyserial. Run: py -m pip install pyserial")
+    print("Missing pyserial. Run: py -3 -m pip install --user pyserial")
     input("Press Enter to close...")
     raise SystemExit(1)
 
@@ -21,18 +19,33 @@ API_URL = "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + "
 
 def ask_gemini(question, api_key):
     body = {"contents": [{"parts": [{"text": question}]}]}
-    req = urllib.request.Request(API_URL + "?key=" + api_key,
+    req = urllib.request.Request(
+        API_URL + "?key=" + api_key,
         data=json.dumps(body).encode("utf-8"),
-        headers={"Content-Type": "application/json"}, method="POST")
+        headers={"Content-Type": "application/json"},
+        method="POST"
+    )
     try:
-        ssl_context = ssl.create_default_context(cafile=certifi.where())
+        # Use Windows' trusted root certificates. This also supports a trusted
+        # organization/network inspection certificate installed in Windows.
+        ssl_context = ssl.create_default_context()
         with urllib.request.urlopen(req, timeout=90, context=ssl_context) as response:
             result = json.loads(response.read().decode("utf-8"))
-        return result["candidates"][0]["content"]["parts"][0].get("text", "Gemini returned an empty response.")
+        candidates = result.get("candidates") or []
+        if not candidates:
+            return "Gemini returned no answer: " + json.dumps(result, ensure_ascii=False)[:900]
+        parts = candidates[0].get("content", {}).get("parts", [])
+        answer = "\n".join(p.get("text", "") for p in parts if p.get("text"))
+        return answer or "Gemini returned an empty response."
     except urllib.error.HTTPError as e:
-        return "Gemini HTTP error " + str(e.code) + ": " + e.read().decode("utf-8", "replace")[:1000]
+        details = e.read().decode("utf-8", "replace")[:900]
+        return "Gemini HTTP error " + str(e.code) + ": " + details
+    except ssl.SSLCertVerificationError as e:
+        return ("SSL CERTIFICATE ERROR: Windows could not verify Google's certificate. "
+                "Check Windows date/time and whether your network filtering/antivirus "
+                "requires its root certificate to be installed in Windows. Details: " + str(e))
     except Exception as e:
-        return "Gemini connection error: " + str(e)
+        return "Gemini connection error: " + repr(e)
 
 def main():
     print("=== Gemini Bluetooth Bridge for Windows 11 ===")
@@ -52,6 +65,7 @@ def main():
         print("Check Windows Bluetooth Incoming COM port and close other programs using it.")
         input("Enter to close..."); return
     print("Listening on", port, "- keep this window open.")
+    print("TLS certificate verification uses the Windows trusted certificate store.")
     print("Pair the phone with this PC, open the app and connect.")
     try:
         while True:
@@ -62,12 +76,13 @@ def main():
                 question = base64.b64decode(raw.strip()).decode("utf-8")
                 print("\nQuestion:", question[:180])
                 answer = ask_gemini(question, key)
+                print("Gemini result:", answer[:500].replace("\n", " "))
             except Exception as e:
                 answer = "Bridge error: " + str(e)
             payload = base64.b64encode(answer.encode("utf-8")) + b"\n"
             ser.write(payload)
             ser.flush()
-            print("Answer sent to phone.")
+            print("Response sent to phone.")
     except KeyboardInterrupt:
         print("\nStopping...")
     finally:
