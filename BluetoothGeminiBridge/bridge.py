@@ -6,19 +6,19 @@ import os
 import urllib.request
 import urllib.error
 import ssl
+import certifi
 
 try:
     import serial
-    import truststore
 except ImportError as e:
     print("Missing dependency:", e)
-    print("Run: py -3 -m pip install --user pyserial truststore")
+    print("Run: py -3 -m pip install --user pyserial certifi")
     input("Press Enter to close...")
     raise SystemExit(1)
 
-# Use the native Windows certificate store for TLS verification.
-# Certificate verification remains enabled.
-truststore.inject_into_ssl()
+# Use the current Mozilla CA bundle supplied by certifi.
+# TLS certificate verification remains enabled; verification is never disabled.
+SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
 
 MODEL = "gemini-2.5-flash"
 API_URL = "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent"
@@ -32,7 +32,7 @@ def ask_gemini(question, api_key):
         method="POST"
     )
     try:
-        with urllib.request.urlopen(req, timeout=90) as response:
+        with urllib.request.urlopen(req, timeout=90, context=SSL_CONTEXT) as response:
             result = json.loads(response.read().decode("utf-8"))
         candidates = result.get("candidates") or []
         if not candidates:
@@ -73,7 +73,17 @@ def main():
         print("Check Windows Bluetooth Incoming COM port and close other programs using it.")
         input("Enter to close..."); return
     print("Listening on", port, "- keep this window open.")
-    print("TLS certificate verification is enabled via the Windows certificate store.")
+    print("TLS CA bundle:", certifi.where())
+    print("Testing HTTPS certificate validation...")
+    try:
+        urllib.request.urlopen("https://generativelanguage.googleapis.com", timeout=20, context=SSL_CONTEXT).close()
+    except urllib.error.HTTPError:
+        print("HTTPS/TLS test passed (API endpoint responded).")
+    except Exception as e:
+        print("HTTPS/TLS test FAILED:", repr(e))
+        print("If this fails, check Windows date/time, antivirus HTTPS scanning, proxy, or network filtering.")
+    else:
+        print("HTTPS/TLS test passed.")
     print("Pair the phone with this PC, open the app and connect.")
     try:
         while True:
