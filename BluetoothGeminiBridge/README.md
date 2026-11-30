@@ -1,23 +1,35 @@
-# Gemini Bluetooth Bridge for Windows 11 + Android 4
+# GPT Bluetooth Bridge for Android 4
 
-The phone uses Bluetooth Classic Serial Port Profile (SPP). Windows exposes the paired phone link as an incoming Bluetooth COM port. This avoids needing a custom Bluetooth server library on Windows.
+This folder replaces the old Gemini connection with **OpenAI GPT**.
+
+## How it works
+Android 4 phone -> Bluetooth SPP -> Windows PC -> OpenAI Responses API -> Windows PC -> Bluetooth -> phone.
+
+The Android app continues to use the existing Bluetooth serial protocol, so this branch keeps the Android project and changes the Windows bridge to GPT.
 
 ## Requirements
-- Windows 11 PC with Bluetooth Classic SPP support/driver
-- Android 4.1.2+ phone with Bluetooth
-- Python 3 installed on Windows
-- Gemini API key; the PC needs internet
+- Windows 10/11 PC with Bluetooth.
+- Android phone paired with the PC.
+- Python 3 installed on Windows.
+- An OpenAI API key with API billing/credits enabled. ChatGPT subscription and API billing are separate.
 
-## Windows 11 setup
-1. Pair the phone and PC using Settings > Bluetooth & devices > Add device > Bluetooth. Keep the devices paired.
-2. Open Control Panel > Hardware and Sound > Devices and Printers.
-3. Open Bluetooth settings / More Bluetooth settings, then the COM Ports tab.
-4. Choose Add > Incoming (device initiates the connection). Windows should create an incoming COM port, e.g. COM5. Record the port number.
-5. Open this folder and double-click start_bridge.bat.
-6. Enter the incoming COM port (for example COM5) and paste the Gemini API key. The key is used only during this run.
-7. Keep the bridge window open. Open the Android app, tap "חיבור למחשב", select the paired PC and send a question.
+## First-time setup
+1. Download this repository branch as a ZIP and extract it.
+2. On Windows, open `BluetoothGeminiBridge`.
+3. Double-click `start_bridge.bat`.
+4. Enter the Windows Bluetooth **Incoming** COM port (for example, COM5).
+5. Paste your OpenAI API key into the black window. It is held in memory for this run and is not saved by this program.
+6. Open the Android app, connect to the paired PC, and send a short test question.
 
-If the COM Ports tab or Incoming option is missing, the PC Bluetooth driver may not support Bluetooth SPP server mode. Install the PC manufacturer's Bluetooth driver or use a USB Bluetooth adapter that supports SPP.
+## Model
+Default: `gpt-4.1-mini`. To select another model available to your API account, set the `OPENAI_MODEL` environment variable before launching the bridge.
 
-## Security
-The Gemini API key is entered on the PC and is not stored in the Android app. The PC must remain online and awake.
+## API key
+Create an API key in the OpenAI platform dashboard. Do not share it in chat, screenshots, GitHub, or source files. The bridge sends it securely in the HTTPS Authorization header.
+
+## Important
+- The PC must have internet access. The Android phone communicates with GPT through the PC over Bluetooth.
+- Keep the bridge window open while using the phone.
+- Use the Windows **Incoming** Bluetooth COM port, not the outgoing one.
+- TLS certificate verification stays enabled.
+- API calls may incur charges according to your OpenAI API account.
