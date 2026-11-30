@@ -41,7 +41,7 @@ public class MainActivity extends Activity {
     private void buildUi(){
         LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(14,12,14,10);root.setBackgroundColor(Color.rgb(245,248,253));
         LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);head.setPadding(15,14,15,14);head.setBackground(bg(Color.WHITE,20));
-        LinearLayout titles=new LinearLayout(this);titles.setOrientation(1);titles.addView(label("העוזר האישי",22,ink,true));titles.addView(label("Gemini דרך המחשב • Bluetooth",12,muted,false));
+        LinearLayout titles=new LinearLayout(this);titles.setOrientation(1);titles.addView(label("העוזר האישי",22,ink,true));titles.addView(label("GPT דרך המחשב • Bluetooth",12,muted,false));
         head.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
         Button pair=new Button(this);pair.setText("חיבור למחשב");pair.setTextSize(12);pair.setOnClickListener(v->chooseComputer());head.addView(pair);
         root.addView(head,new LinearLayout.LayoutParams(-1,-2));
@@ -69,13 +69,13 @@ public class MainActivity extends Activity {
                 try{if(socket!=null)try{socket.close();}catch(Exception e){} socket=ds[0].createRfcommSocketToServiceRecord(SERVICE_UUID);socket.connect();return "OK";}
                 catch(Exception e){return "שגיאת חיבור: "+e.getMessage();}
             }
-            protected void onPostExecute(String r){status.setText(r.equals("OK")?"מחובר למחשב: "+device.getName():r);if(r.equals("OK"))add("התחברת למחשב. אפשר לשלוח שאלות ל-Gemini.",false);else say(r+"\nודא שתוכנת הגישור פועלת במחשב וששני המכשירים מצומדים.");}
+            protected void onPostExecute(String r){status.setText(r.equals("OK")?"מחובר למחשב: "+device.getName():r);if(r.equals("OK"))add("התחברת למחשב. אפשר לשלוח שאלות ל-GPT.",false);else say(r+"\nודא שתוכנת הגישור פועלת במחשב וששני המכשירים מצומדים.");}
         }.execute(device);
     }
     private void sendQuestion(){
         final String q=input.getText().toString().trim();if(q.length()==0)return;
         if(socket==null||!socket.isConnected()){say("תחילה התחבר למחשב באמצעות Bluetooth.");return;}
-        input.setText("");add(q,true);status.setText("המחשב שולח את השאלה ל-Gemini...");
+        input.setText("");add(q,true);status.setText("המחשב שולח את השאלה ל-GPT...");
         new AsyncTask<Void,Void,String>(){
             protected String doInBackground(Void... v){
                 try{
