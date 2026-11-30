@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 title Gemini Bluetooth Bridge - Windows 11
-py -3 -m pip install --user pyserial truststore
+py -3 -m pip install --upgrade --user pyserial certifi
 if errorlevel 1 (
   echo Could not install dependencies. Check Python installation and internet connection.
   pause
