@@ -20,7 +20,9 @@ jobs:
         with:
           gradle-version: 4.10.1
       - name: Install Android SDK
-        run: yes | sdkmanager --licenses >/dev/null || true
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager 'platforms;android-28' 'build-tools;28.0.3'
       - name: Build APK
         working-directory: ai-pocket
         run: gradle assembleDebug --stacktrace
