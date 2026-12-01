@@ -8,6 +8,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.*;
 import android.view.inputmethod.InputMethodManager;
 import android.content.*;
+import android.bluetooth.*;
 import android.widget.*;
 import org.json.*;
 import java.net.*;
@@ -76,11 +77,15 @@ public class MainActivity extends Activity {
     }
     LinearLayout root, messages; EditText input; ScrollView scroll; TextView status;
     android.content.SharedPreferences prefs; JSONArray history=new JSONArray();
+    BluetoothAdapter btAdapter; BluetoothSocket btSocket; InputStream btIn; OutputStream btOut;
+    volatile boolean btRunning=false; final Object btWriteLock=new Object();
+    final UUID SPP_UUID=UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
     final int ink=Color.rgb(30,38,58), muted=Color.rgb(112,124,145), purple=Color.rgb(99,82,220);
     public void onCreate(Bundle b){
       super.onCreate(b);
       // Keep the window setup compatible with Android 4.1.2 (API 16).
       prefs=getSharedPreferences("chat",0);
+      btAdapter=BluetoothAdapter.getDefaultAdapter();
       // Migrate the old Gemini default to a currently recommended model for new API projects.
       String savedGeminiModel=prefs.getString("model_gemini","gemini-3.8-flash");
       if("gemini-2.5-flash".equals(savedGeminiModel) || savedGeminiModel.length()==0)
@@ -99,6 +104,7 @@ public class MainActivity extends Activity {
       LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(4,8,4,14);
       TextView logo=text("✦",25,Color.WHITE,true);logo.setGravity(Gravity.CENTER);logo.setBackground(shape(purple,18));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(48,48);top.addView(logo,lp);
       LinearLayout brand=new LinearLayout(this);brand.setOrientation(1);brand.setPadding(12,0,0,0);brand.addView(text("צ׳אט AI",21,ink,true));brand.addView(text("העוזר החכם שלך",12,muted,false));top.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+      TextView bluetooth=text("↔",23,ink,true);bluetooth.setGravity(Gravity.CENTER);bluetooth.setOnClickListener(v->chooseBluetoothDevice());top.addView(bluetooth,new LinearLayout.LayoutParams(44,48));
       TextView settings=text("⚙",24,ink,true);settings.setGravity(Gravity.CENTER);settings.setOnClickListener(v->settings());top.addView(settings,new LinearLayout.LayoutParams(44,48));
       TextView fresh=text("＋ שיחה חדשה",13,purple,true);fresh.setGravity(Gravity.CENTER);fresh.setPadding(12,10,12,10);fresh.setBackground(shape(Color.WHITE,22));fresh.setOnClickListener(v->{history=new JSONArray();messages.removeAllViews();welcome();save();});top.addView(fresh);
       root.addView(top);
@@ -116,7 +122,8 @@ public class MainActivity extends Activity {
       String key=prefs.getString("gemini".equals(provider)?"key_gemini":"key_openai","");
       boolean relay="gemini".equals(provider) && prefs.getBoolean("gemini_proxy",false);
       if(key.length()==0 && !relay){settings();Toast.makeText(this,"יש להגדיר מפתח API או להפעיל שרת מחשב",Toast.LENGTH_LONG).show();return;}input.setText("");bubble(q,true);try{JSONObject m=new JSONObject();m.put("role","user");m.put("content",q);history.put(m);save();}catch(Exception e){}status.setText("●  חושב...");new Thread(()->ask(key,q)).start();}
-    void ask(String key,String q){HttpURLConnection c=null;try{
+    void ask(String key,String q){ask(key,q,false);}
+    void ask(String key,String q,boolean replyToBluetooth){HttpURLConnection c=null;try{
       String provider=prefs.getString("provider","openai");
       String model=prefs.getString("gemini".equals(provider)?"model_gemini":"model_openai","gemini".equals(provider)?"gemini-3.8-flash":"gpt-4o-mini");
       boolean relay="gemini".equals(provider) && prefs.getBoolean("gemini_proxy",false);
@@ -145,10 +152,96 @@ public class MainActivity extends Activity {
       if("gemini".equals(provider)){
         JSONArray candidates=response.getJSONArray("candidates");JSONObject candidate=candidates.getJSONObject(0);JSONArray parts=candidate.getJSONObject("content").getJSONArray("parts");StringBuilder sb=new StringBuilder();for(int i=0;i<parts.length();i++)sb.append(parts.getJSONObject(i).optString("text",""));answer=sb.toString();
       } else answer=response.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content");
-      JSONObject a=new JSONObject();a.put("role","assistant");a.put("content",answer);history.put(a);save();runOnUiThread(()->{bubble(answer,false);status.setText("●  מוכן לשיחה");});
-      }catch(Exception e){String err="לא הצלחתי לקבל תשובה: "+e.getMessage()+"\\nבדקו חיבור לאינטרנט ואת הגדרות ה־API.";runOnUiThread(()->{bubble(err,false);status.setText("●  נדרשת בדיקה");});}
+      JSONObject a=new JSONObject();a.put("role","assistant");a.put("content",answer);history.put(a);save();
+      if(replyToBluetooth)sendBluetoothPacket("phone_message",answer);
+      runOnUiThread(()->{bubble(answer,false);status.setText("●  מוכן לשיחה");});
+      }catch(Exception e){String err="לא הצלחתי לקבל תשובה: "+e.getMessage()+"\\nבדקו חיבור לאינטרנט ואת הגדרות ה־API.";
+      if(replyToBluetooth)sendBluetoothPacket("phone_message",err);
+      runOnUiThread(()->{bubble(err,false);status.setText("●  נדרשת בדיקה");});}
       finally{if(c!=null)c.disconnect();}}
     void save(){prefs.edit().putString("history",history.toString()).apply();}
+
+    void chooseBluetoothDevice(){
+      if(btAdapter==null){new AlertDialog.Builder(this).setMessage("במכשיר זה אין Bluetooth").setPositiveButton("סגירה",null).show();return;}
+      if(!btAdapter.isEnabled()){
+        try{startActivityForResult(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE),101);}
+        catch(Exception e){Toast.makeText(this,"לא ניתן להפעיל Bluetooth",Toast.LENGTH_LONG).show();}
+        return;
+      }
+      Set<BluetoothDevice> paired=btAdapter.getBondedDevices();
+      if(paired==null||paired.isEmpty()){
+        new AlertDialog.Builder(this).setTitle("אין מכשירים משויכים").setMessage("תחילה שייך את הטלפון למחשב בהגדרות Bluetooth של Android ו-Windows, ואז נסה שוב.").setPositiveButton("הבנתי",null).show();return;
+      }
+      final ArrayList<BluetoothDevice> devices=new ArrayList<BluetoothDevice>(paired);
+      String[] names=new String[devices.size()];
+      for(int i=0;i<devices.size();i++){
+        BluetoothDevice d=devices.get(i);String name=d.getName();
+        names[i]=(name==null||name.length()==0?"מכשיר Bluetooth":name)+"\\n"+d.getAddress();
+      }
+      new AlertDialog.Builder(this).setTitle("בחר מחשב לחיבור").setItems(names,(dialog,which)->connectBluetooth(devices.get(which))).setNegativeButton("ביטול",null).show();
+    }
+
+    void connectBluetooth(BluetoothDevice device){
+      closeBluetooth();btRunning=true;status.setText("●  מתחבר ל-Bluetooth...");
+      new Thread(()->{
+        BluetoothSocket socket=null;
+        try{
+          btAdapter.cancelDiscovery();
+          socket=device.createRfcommSocketToServiceRecord(SPP_UUID);
+          socket.connect();
+          btSocket=socket;btIn=socket.getInputStream();btOut=socket.getOutputStream();
+          runOnUiThread(()->status.setText("●  Bluetooth מחובר: "+device.getName()));
+          BufferedReader reader=new BufferedReader(new InputStreamReader(btIn,"UTF-8"));
+          String line;
+          while(btRunning&&(line=reader.readLine())!=null){
+            try{
+              JSONObject packet=new JSONObject(line);
+              if("browser_message".equals(packet.optString("type")))handleBrowserMessage(packet.optString("text",""));
+            }catch(Exception ignored){}
+          }
+        }catch(Exception e){
+          final String error=e.getMessage()==null?"לא ניתן להתחבר":e.getMessage();
+          runOnUiThread(()->{status.setText("●  Bluetooth נותק: "+error);Toast.makeText(this,"בדוק שהגישור במחשב פועל",Toast.LENGTH_LONG).show();});
+        }finally{
+          btRunning=false;
+          try{if(socket!=null)socket.close();}catch(Exception ignored){}
+          if(btSocket==socket){btSocket=null;btIn=null;btOut=null;}
+        }
+      }).start();
+    }
+
+    void closeBluetooth(){
+      btRunning=false;
+      try{if(btSocket!=null)btSocket.close();}catch(Exception ignored){}
+      btSocket=null;btIn=null;btOut=null;
+    }
+
+    void sendBluetoothPacket(String type,String message){
+      try{
+        JSONObject packet=new JSONObject();packet.put("type",type);packet.put("text",message);
+        synchronized(btWriteLock){
+          if(btOut==null)throw new IOException("Bluetooth אינו מחובר");
+          btOut.write((packet.toString()+"\\n").getBytes("UTF-8"));btOut.flush();
+        }
+      }catch(Exception e){android.util.Log.e("PhoneLink","Bluetooth send failed",e);}
+    }
+
+    void handleBrowserMessage(String question){
+      final String q=question==null?"":question.trim();if(q.length()==0)return;
+      runOnUiThread(()->{bubble("מהדפדפן: "+q,true);status.setText("●  קיבלתי שאלה מהדפדפן");});
+      try{JSONObject m=new JSONObject();m.put("role","user");m.put("content",q);history.put(m);save();}catch(Exception ignored){}
+      String provider=prefs.getString("provider","openai");
+      String key=prefs.getString("gemini".equals(provider)?"key_gemini":"key_openai","");
+      boolean relay="gemini".equals(provider)&&prefs.getBoolean("gemini_proxy",false);
+      if(key.length()==0&&!relay){
+        String message="יש להגדיר מפתח API באפליקציה לפני שליחת שאלות מהדפדפן.";
+        runOnUiThread(()->{bubble(message,false);status.setText("●  נדרשת הגדרת API");});
+        sendBluetoothPacket("phone_message",message);return;
+      }
+      new Thread(()->ask(key,q,true)).start();
+    }
+
+    protected void onDestroy(){closeBluetooth();super.onDestroy();}
     void load(){try{if(history.length()==0){welcome();return;}for(int i=0;i<history.length();i++){JSONObject m=history.getJSONObject(i);bubble(m.optString("content"),"user".equals(m.optString("role")));}}catch(Exception e){history=new JSONArray();welcome();}}
     void settings(){
       // Preserve an older single key as the OpenAI key during upgrade.
