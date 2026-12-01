@@ -1,0 +1,30 @@
+name: Build AI Pocket APK
+on:
+  push:
+    paths:
+      - 'ai-pocket/**'
+      - '.github/workflows/build-ai-pocket.yml'
+    branches: [ android4-local-ai-files ]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - uses: actions/setup-java@v3
+        with:
+          distribution: temurin
+          java-version: '8'
+      - uses: android-actions/setup-android@v2
+      - uses: gradle/gradle-build-action@v2
+        with:
+          gradle-version: 4.10.1
+      - name: Install Android SDK
+        run: yes | sdkmanager --licenses >/dev/null || true
+      - name: Build APK
+        working-directory: ai-pocket
+        run: gradle assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v3
+        with:
+          name: AI-Pocket-Android-4-APK
+          path: ai-pocket/app/build/outputs/apk/debug/app-debug.apk
