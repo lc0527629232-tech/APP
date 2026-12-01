@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Phone Link</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div class="logo">↔</div>
+      <div><h1>Phone Link</h1><p>הדפדפן מחובר לטלפון</p></div>
+    </header>
+    <section class="status"><span id="dot"></span><span id="status">בודק חיבור למחשב...</span></section>
+    <label for="message">הודעה לטלפון</label>
+    <textarea id="message" rows="4" placeholder="כתוב הודעה כאן..."></textarea>
+    <button id="send">שלח לטלפון</button>
+    <section class="received">
+      <h2>הודעות שהתקבלו מהטלפון</h2>
+      <div id="messages" class="messages">עדיין אין הודעות</div>
+    </section>
+    <footer>נדרש להפעיל במחשב את PhoneLinkBridge</footer>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>
