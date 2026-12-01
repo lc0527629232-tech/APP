@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Phone Link – קישור לטלפון",
+  "version": "1.0.0",
+  "description": "שליחת הודעות מהדפדפן לטלפון Android דרך גישור Bluetooth במחשב.",
+  "action": {
+    "default_title": "Phone Link",
+    "default_popup": "popup.html"
+  },
+  "permissions": ["storage"],
+  "host_permissions": ["http://127.0.0.1:8765/*", "http://localhost:8765/*"]
+}
