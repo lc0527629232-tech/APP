@@ -193,7 +193,7 @@ public class MainActivity extends Activity {
             }
             OutputStream out=s.getOutputStream();
             if(method.equalsIgnoreCase("POST") && path.startsWith("/transcript?name=")) {
-                String n=URLDecoder.decode(path.substring(15),"UTF-8");
+                String n=URLDecoder.decode(path.substring(17),"UTF-8");
                 n=n.replace("/", "_").replace("\\", "_");
                 if(n.length()==0 || n.equals(".") || n.equals("..") || contentLength<0 || contentLength>10*1024*1024) {
                     header(out,400,"text/plain",0);
