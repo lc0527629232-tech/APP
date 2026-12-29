@@ -3,8 +3,8 @@ package il.co.voicenotes;
 import android.app.*;
 import android.os.*;
 import android.media.MediaRecorder;
-import android.view.*;
 import android.widget.*;
+import android.view.*;
 import java.io.*;
 import java.net.*;
 import java.text.SimpleDateFormat;
@@ -19,7 +19,6 @@ public class MainActivity extends Activity {
     private LinearLayout list;
     private ServerSocket server;
     private volatile boolean serving=true;
-    private final int BLUE=0xff1769aa;
 
     public void onCreate(Bundle b) {
         super.onCreate(b);
@@ -33,118 +32,203 @@ public class MainActivity extends Activity {
         startServer();
         refresh();
     }
+
     private TextView text(String s,int size) {
-        TextView t=new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(0xff172b3a);
-        t.setPadding(8,8,8,8); return t;
+        TextView t=new TextView(this);
+        t.setText(s); t.setTextSize(size); t.setTextColor(0xff172b3a);
+        t.setPadding(8,8,8,8);
+        return t;
     }
+
     private void buildUi() {
-        LinearLayout root=new LinearLayout(this); root.setOrientation(1); root.setPadding(16,14,16,10); root.setBackgroundColor(0xfff3f6fa);
-        TextView head=text("ההקלטות שלי",26); head.setTextColor(0xff123b63); root.addView(head);
-        status=text("מכין את האפליקציה…",14); root.addView(status);
-        recButton=new Button(this); recButton.setText("●  התחל הקלטה"); recButton.setTextSize(19); root.addView(recButton);
+        LinearLayout root=new LinearLayout(this);
+        root.setOrientation(1); root.setPadding(16,14,16,10);
+        root.setBackgroundColor(0xfff3f6fa);
+        TextView head=text("ההקלטות שלי",26);
+        head.setTextColor(0xff123b63); root.addView(head);
+        status=text("מתחבר…",13); root.addView(status);
+        recButton=new Button(this);
+        recButton.setText("●  התחל הקלטה"); recButton.setTextSize(19);
+        root.addView(recButton);
         recButton.setOnClickListener(v->{ if(!recording) startRecording(); else stopRecording(); });
-        Button reload=new Button(this); reload.setText("רענון רשימה"); root.addView(reload); reload.setOnClickListener(v->refresh());
-        TextView tip=text("העברה למחשב: חבר את שני המכשירים לאותה רשת Wi-Fi. פתח במחשב את תוכנת הייבוא והקלד את כתובת ה-IP שמופיעה כאן.",13); root.addView(tip);
-        ScrollView scroll=new ScrollView(this); list=new LinearLayout(this); list.setOrientation(1); scroll.addView(list);
-        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1)); setContentView(root);
-        status.setText("שרת Wi-Fi יופעל לאחר אתחול האפליקציה.");
+        ScrollView scroll=new ScrollView(this);
+        list=new LinearLayout(this); list.setOrientation(1);
+        scroll.addView(list);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        setContentView(root);
     }
+
     private void startRecording() {
         try {
             String stamp=new SimpleDateFormat("yyyyMMdd_HHmmss",Locale.US).format(new Date());
             File f=new File(dir,"הקלטה_"+stamp+".m4a");
-            recorder=new MediaRecorder(); recorder.setAudioSource(MediaRecorder.AudioSource.MIC);
+            recorder=new MediaRecorder();
+            recorder.setAudioSource(MediaRecorder.AudioSource.MIC);
             recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
-            recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC); recorder.setAudioEncodingBitRate(96000);
-            recorder.setAudioSamplingRate(44100); recorder.setOutputFile(f.getAbsolutePath()); recorder.prepare(); recorder.start();
+            recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+            recorder.setAudioEncodingBitRate(96000);
+            recorder.setAudioSamplingRate(44100);
+            recorder.setOutputFile(f.getAbsolutePath());
+            recorder.prepare(); recorder.start();
             recording=true; recButton.setText("■  עצור הקלטה");
-            status.setText("מקליט כעת…"); refresh();
-        } catch(Exception e) { toast("לא ניתן להתחיל הקלטה: "+e.getMessage()); }
+            status.setText("מקליט…"); refresh();
+        } catch(Exception e) { toast("לא ניתן להתחיל הקלטה"); }
     }
+
     private void stopRecording() {
-        try { recorder.stop(); } catch(Exception ignored) {}
-        try { recorder.release(); } catch(Exception ignored) {}
+        try { if(recorder!=null) recorder.stop(); } catch(Exception ignored) {}
+        try { if(recorder!=null) recorder.release(); } catch(Exception ignored) {}
         recorder=null; recording=false;
         recButton.setText("●  התחל הקלטה");
-        status.setText("ההקלטה נשמרה."); refresh();
+        refresh();
     }
-    private void toast(String s){ Toast.makeText(this,s,Toast.LENGTH_LONG).show(); }
+
+    private void toast(String s) {
+        Toast.makeText(this,s,Toast.LENGTH_SHORT).show();
+    }
+
     private void refresh() {
-        if(list==null) return; list.removeAllViews();
+        if(list==null) return;
+        list.removeAllViews();
         File[] fs=dir.listFiles((d,n)->n.toLowerCase(Locale.US).endsWith(".m4a"));
         if(fs==null) return;
         Arrays.sort(fs,(a,b)->Long.compare(b.lastModified(),a.lastModified()));
         for(File f:fs) {
-            LinearLayout row=new LinearLayout(this); row.setOrientation(1); row.setPadding(8,8,8,8);
+            LinearLayout row=new LinearLayout(this);
+            row.setOrientation(1); row.setPadding(8,8,8,8);
             row.setBackgroundColor(0xffffffff);
-            TextView name=text(f.getName()+"\n"+(f.length()/1024)+" KB",15); row.addView(name);
+            TextView name=text(f.getName()+"\n"+(f.length()/1024)+" KB",15);
+            row.addView(name);
             LinearLayout actions=new LinearLayout(this);
             Button rename=new Button(this); rename.setText("שינוי שם");
             rename.setOnClickListener(v->renameFile(f));
-            Button play=new Button(this); play.setText("פרטים");
-            play.setOnClickListener(v->toast(f.getAbsolutePath()));
-            actions.addView(rename); actions.addView(play); row.addView(actions); list.addView(row);
-            View gap=new View(this); gap.setLayoutParams(new LinearLayout.LayoutParams(1,8)); list.addView(gap);
+            Button delete=new Button(this); delete.setText("מחיקה");
+            delete.setOnClickListener(v->confirmDelete(f));
+            actions.addView(rename);
+            actions.addView(delete);
+            row.addView(actions);
+            list.addView(row);
+            View gap=new View(this);
+            gap.setLayoutParams(new LinearLayout.LayoutParams(1,8));
+            list.addView(gap);
         }
-        if(fs.length==0) list.addView(text("עדיין אין הקלטות. לחץ על התחל הקלטה.",15));
+        if(fs.length==0) list.addView(text("אין הקלטות",15));
     }
+
+    private void confirmDelete(File f) {
+        new AlertDialog.Builder(this)
+            .setMessage("למחוק את ההקלטה?")
+            .setPositiveButton("מחק",(d,w)->{
+                if(f.exists() && f.delete()) refresh();
+                else toast("לא ניתן למחוק את ההקלטה");
+            })
+            .setNegativeButton("ביטול",null)
+            .show();
+    }
+
     private void renameFile(File f) {
-        EditText input=new EditText(this); input.setSingleLine(true); input.setText(f.getName().replace(".m4a",""));
+        EditText input=new EditText(this);
+        input.setSingleLine(true);
+        input.setText(f.getName().replace(".m4a",""));
         new AlertDialog.Builder(this).setTitle("שם חדש להקלטה").setView(input)
           .setPositiveButton("שמור",(d,w)->{
             String n=input.getText().toString().trim();
-            n=n.replace("/", "_").replace("\\\\", "_").replace(":", "_").replace("*", "_").replace("?", "_").replace("\\\"", "_").replace("<", "_").replace(">", "_").replace("|", "_");
-            if(n.length()==0) return; File dest=new File(dir,n.endsWith(".m4a")?n:n+".m4a");
+            n=n.replace("/", "_").replace("\\", "_").replace(":", "_").replace("*", "_").replace("?", "_").replace("\"", "_").replace("<", "_").replace(">", "_").replace("|", "_");
+            if(n.length()==0) return;
+            File dest=new File(dir,n.endsWith(".m4a")?n:n+".m4a");
             if(dest.exists()) toast("כבר קיימת הקלטה בשם הזה");
-            else if(f.renameTo(dest)) refresh(); else toast("לא הצלחתי לשנות את השם");
+            else if(f.renameTo(dest)) refresh();
+            else toast("לא הצלחתי לשנות את השם");
           }).setNegativeButton("ביטול",null).show();
     }
+
     private void startServer() {
         Thread t=new Thread(()->{
             try {
                 server=new ServerSocket(8765);
                 while(serving) {
-                    Socket s=server.accept(); new Thread(()->handle(s)).start();
+                    Socket s=server.accept();
+                    new Thread(()->handle(s)).start();
                 }
-            } catch(Exception e) { runOnUiThread(()->status.setText("שרת Wi-Fi לא זמין: "+e.getMessage())); }
-        }); t.setDaemon(true); t.start();
+            } catch(Exception e) {
+                runOnUiThread(()->status.setText("שרת Wi-Fi לא זמין"));
+            }
+        });
+        t.setDaemon(true); t.start();
         new Handler().postDelayed(()->{
             try {
-                Enumeration<NetworkInterface> en=NetworkInterface.getNetworkInterfaces(); String ip="?";
-                while(en.hasMoreElements()) { NetworkInterface ni=en.nextElement();
-                    Enumeration<InetAddress> as=ni.getInetAddresses(); while(as.hasMoreElements()) {
-                        InetAddress a=as.nextElement(); if(!a.isLoopbackAddress() && a instanceof Inet4Address) ip=a.getHostAddress();
+                Enumeration<NetworkInterface> en=NetworkInterface.getNetworkInterfaces();
+                String ip="?";
+                while(en.hasMoreElements()) {
+                    NetworkInterface ni=en.nextElement();
+                    Enumeration<InetAddress> as=ni.getInetAddresses();
+                    while(as.hasMoreElements()) {
+                        InetAddress a=as.nextElement();
+                        if(!a.isLoopbackAddress() && a instanceof Inet4Address) ip=a.getHostAddress();
                     }
                 }
-                status.setText("מוכן להעברה ב-Wi-Fi\nכתובת המכשיר: "+ip+"   יציאה: 8765");
-            } catch(Exception e) { status.setText("שרת Wi-Fi פעיל (יציאה 8765)"); }
+                status.setText("כתובת: "+ip+"   יציאה: 8765");
+            } catch(Exception e) {
+                status.setText("Wi-Fi: 8765");
+            }
         },1200);
     }
+
     private void handle(Socket s) {
         try {
-            s.setSoTimeout(10000); BufferedReader in=new BufferedReader(new InputStreamReader(s.getInputStream(),"UTF-8"));
-            String line=in.readLine(); if(line==null){s.close();return;}
-            String[] p=line.split(" "); String path=p.length>1?p[1]:"/";
+            s.setSoTimeout(10000);
+            BufferedReader in=new BufferedReader(new InputStreamReader(s.getInputStream(),"UTF-8"));
+            String line=in.readLine();
+            if(line==null){s.close();return;}
+            String[] p=line.split(" ");
+            String path=p.length>1?p[1]:"/";
             while((line=in.readLine())!=null && line.length()>0) {}
             OutputStream out=s.getOutputStream();
             if(path.equals("/list")) {
                 File[] fs=dir.listFiles((d,n)->n.toLowerCase(Locale.US).endsWith(".m4a"));
-                StringBuilder j=new StringBuilder("["); if(fs!=null) for(int i=0;i<fs.length;i++){
-                    if(i>0)j.append(","); j.append("{\"name\":\"").append(json(fs[i].getName())).append("\",\"size\":").append(fs[i].length()).append("}");
-                } j.append("]");
-                byte[] data=j.toString().getBytes("UTF-8"); header(out,200,"application/json; charset=utf-8",data.length); out.write(data);
+                StringBuilder j=new StringBuilder("[");
+                if(fs!=null) for(int i=0;i<fs.length;i++) {
+                    if(i>0) j.append(",");
+                    j.append("{\\"name\\":\\"").append(json(fs[i].getName())).append("\\",\\"size\\":").append(fs[i].length()).append("}");
+                }
+                j.append("]");
+                byte[] data=j.toString().getBytes("UTF-8");
+                header(out,200,"application/json; charset=utf-8",data.length); out.write(data);
             } else if(path.startsWith("/file?name=")) {
-                String n=URLDecoder.decode(path.substring(11),"UTF-8"); File f=new File(dir,n);
-                if(!f.getCanonicalFile().getParentFile().equals(dir.getCanonicalFile()) || !f.isFile()) { header(out,404,"text/plain",0); }
-                else { header(out,200,"audio/mp4",f.length()); FileInputStream fin=new FileInputStream(f); byte[] buf=new byte[8192]; int z; while((z=fin.read(buf))>0)out.write(buf,0,z); fin.close(); }
-            } else { byte[] msg="VoiceNotes WiFi server".getBytes("UTF-8"); header(out,200,"text/plain",msg.length); out.write(msg); }
+                String n=URLDecoder.decode(path.substring(11),"UTF-8");
+                File f=new File(dir,n);
+                if(!f.getCanonicalFile().getParentFile().equals(dir.getCanonicalFile()) || !f.isFile()) {
+                    header(out,404,"text/plain",0);
+                } else {
+                    header(out,200,"audio/mp4",f.length());
+                    FileInputStream fin=new FileInputStream(f);
+                    byte[] buf=new byte[8192]; int z;
+                    while((z=fin.read(buf))>0) out.write(buf,0,z);
+                    fin.close();
+                }
+            } else {
+                byte[] msg="VoiceNotes WiFi server".getBytes("UTF-8");
+                header(out,200,"text/plain",msg.length); out.write(msg);
+            }
             out.flush(); s.close();
-        } catch(Exception ignored) { try{s.close();}catch(Exception e){} }
+        } catch(Exception ignored) {
+            try{s.close();}catch(Exception e){}
+        }
     }
-    private String json(String s){ return s.replace("\\","\\\\").replace("\"","\\\""); }
+
+    private String json(String s) {
+        return s.replace("\\","\\\\").replace("\"","\\\"");
+    }
+
     private void header(OutputStream o,int code,String type,long len)throws Exception {
-        String h="HTTP/1.1 "+code+" OK\r\nContent-Type: "+type+"\r\nContent-Length: "+len+"\r\nConnection: close\r\nAccess-Control-Allow-Origin: *\r\n\r\n";
+        String h="HTTP/1.1 "+code+" OK\\r\\nContent-Type: "+type+"\\r\\nContent-Length: "+len+"\\r\\nConnection: close\\r\\nAccess-Control-Allow-Origin: *\\r\\n\\r\\n";
         o.write(h.getBytes("UTF-8"));
     }
-    protected void onDestroy(){ serving=false; try{if(server!=null)server.close();}catch(Exception e){} if(recording)stopRecording(); super.onDestroy(); }
+
+    protected void onDestroy() {
+        serving=false;
+        try{if(server!=null)server.close();}catch(Exception e){}
+        if(recording) stopRecording();
+        super.onDestroy();
+    }
 }
