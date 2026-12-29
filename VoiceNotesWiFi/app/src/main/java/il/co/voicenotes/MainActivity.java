@@ -220,7 +220,7 @@ public class MainActivity extends Activity {
                 StringBuilder j=new StringBuilder("[");
                 if(fs!=null) for(int i=0;i<fs.length;i++) {
                     if(i>0) j.append(",");
-                    j.append("{\\"name\\":\\"").append(json(fs[i].getName())).append("\\",\\"size\\":").append(fs[i].length()).append("}");
+                    j.append("{\"name\":\"").append(json(fs[i].getName())).append("\",\"size\":").append(fs[i].length()).append("}");
                 }
                 j.append("]");
                 byte[] data=j.toString().getBytes("UTF-8");
@@ -251,8 +251,8 @@ public class MainActivity extends Activity {
         ByteArrayOutputStream line=new ByteArrayOutputStream();
         int c;
         while((c=in.read())!=-1) {
-            if(c=='\\n') break;
-            if(c!='\\r') line.write(c);
+            if(c=='\n') break;
+            if(c!='\r') line.write(c);
             if(line.size()>8192) throw new IOException("HTTP line too long");
         }
         if(c==-1 && line.size()==0) return null;
