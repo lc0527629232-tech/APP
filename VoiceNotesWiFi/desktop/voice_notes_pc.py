@@ -39,7 +39,7 @@ class App:
         ttk.Button(root,text="ייבא הקלטות חדשות ותמלל",command=self.start).pack(pady=12)
         self.logbox=tk.Text(root,height=15,wrap="word",font=("Arial",10)); self.logbox.pack(fill="both",expand=True,padx=18,pady=8)
         ttk.Label(root,text="הטלפון והמחשב חייבים להיות מחוברים לאותה רשת Wi-Fi.",foreground="#345").pack(pady=6)
-    def choose(self):
+    def root_var(self, var):\n        result=[]\n        self.root.after(0, lambda: result.append(var.get()))\n        # Tk variables are read on the UI thread via a synchronous event handoff.\n        import time\n        for _ in range(200):\n            if result: return result[0]\n            time.sleep(0.01)\n        return var.get()\n    def choose(self):
         p=filedialog.askdirectory()
         if p:self.folder.set(p)
     def log(self,s):
@@ -48,12 +48,12 @@ class App:
         threading.Thread(target=self.work,daemon=True).start()
     def work(self):
         try:
-            host=self.ip.get().strip()
+            host=self.root_var(self.ip).strip()
             if not host: raise ValueError("יש להזין כתובת IP")
             base="http://"+host+":8765"
             items=json.loads(fetch(base+"/list").decode("utf-8"))
             if not items: self.log("לא נמצאו הקלטות בטלפון."); return
-            folder=Path(self.folder.get()); folder.mkdir(parents=True,exist_ok=True)
+            folder=Path(self.root_var(self.folder)); folder.mkdir(parents=True,exist_ok=True)
             self.log("נמצאו "+str(len(items))+" הקלטות.")
             for item in items:
                 name=item["name"]
@@ -63,7 +63,7 @@ class App:
                 data=fetch(base+"/file?name="+urllib.parse.quote(name))
                 target.write_bytes(data); self.log("הועתק: "+name)
                 try:
-                    transcribe(target,self.model.get(),self.log)
+                    transcribe(target,self.root_var(self.model),self.log)
                     self.log("התמלול נשמר: "+target.with_suffix(".txt").name)
                 except Exception as e:self.log("שגיאת תמלול "+name+": "+str(e))
             self.log("הייבוא הסתיים.")
