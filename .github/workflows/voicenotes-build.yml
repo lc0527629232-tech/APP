@@ -2,7 +2,7 @@ name: Build Voice Notes Wi-Fi APK
 on:
   push:
     paths:
-      - 'VoiceNotesWiFi/**'
+      - 'VoiceNotesWiFi/**'\n      - '.github/workflows/**'
       - '.github/workflows/voicenotes-build.yml'
   workflow_dispatch:
 jobs:
