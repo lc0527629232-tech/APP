@@ -176,15 +176,46 @@ public class MainActivity extends Activity {
 
     private void handle(Socket s) {
         try {
-            s.setSoTimeout(10000);
-            BufferedReader in=new BufferedReader(new InputStreamReader(s.getInputStream(),"UTF-8"));
-            String line=in.readLine();
-            if(line==null){s.close();return;}
-            String[] p=line.split(" ");
-            String path=p.length>1?p[1]:"/";
-            while((line=in.readLine())!=null && line.length()>0) {}
+            s.setSoTimeout(15000);
+            InputStream in=s.getInputStream();
+            String request=readHttpLine(in);
+            if(request==null){s.close();return;}
+            String[] parts=request.split(" ");
+            String method=parts.length>0?parts[0]:"GET";
+            String path=parts.length>1?parts[1]:"/";
+            int contentLength=0;
+            String line;
+            while((line=readHttpLine(in))!=null && line.length()>0) {
+                int colon=line.indexOf(':');
+                if(colon>0 && line.substring(0,colon).trim().equalsIgnoreCase("Content-Length")) {
+                    try { contentLength=Integer.parseInt(line.substring(colon+1).trim()); } catch(Exception ignored) {}
+                }
+            }
             OutputStream out=s.getOutputStream();
-            if(path.equals("/list")) {
+            if(method.equalsIgnoreCase("POST") && path.startsWith("/transcript?name=")) {
+                String n=URLDecoder.decode(path.substring(15),"UTF-8");
+                n=n.replace("/", "_").replace("\\", "_");
+                if(n.length()==0 || n.equals(".") || n.equals("..") || contentLength<0 || contentLength>10*1024*1024) {
+                    header(out,400,"text/plain",0);
+                } else {
+                    File audio=new File(dir,n);
+                    if(!audio.getCanonicalFile().getParentFile().equals(dir.getCanonicalFile()) || !audio.isFile()) {
+                        header(out,404,"text/plain",0);
+                    } else {
+                        File target=new File(dir,n.replaceAll("(?i)\\.m4a$", "")+".txt");
+                        FileOutputStream fout=new FileOutputStream(target);
+                        byte[] buf=new byte[8192]; int remaining=contentLength;
+                        while(remaining>0) {
+                            int z=in.read(buf,0,Math.min(buf.length,remaining));
+                            if(z<0) throw new EOFException("Incomplete transcript");
+                            fout.write(buf,0,z); remaining-=z;
+                        }
+                        fout.close();
+                        byte[] ok="OK".getBytes("UTF-8");
+                        header(out,200,"text/plain; charset=utf-8",ok.length); out.write(ok);
+                    }
+                }
+            } else if(path.equals("/list")) {
                 File[] fs=dir.listFiles((d,n)->n.toLowerCase(Locale.US).endsWith(".m4a"));
                 StringBuilder j=new StringBuilder("[");
                 if(fs!=null) for(int i=0;i<fs.length;i++) {
@@ -214,6 +245,18 @@ public class MainActivity extends Activity {
         } catch(Exception ignored) {
             try{s.close();}catch(Exception e){}
         }
+    }
+
+    private String readHttpLine(InputStream in) throws IOException {
+        ByteArrayOutputStream line=new ByteArrayOutputStream();
+        int c;
+        while((c=in.read())!=-1) {
+            if(c=='\\n') break;
+            if(c!='\\r') line.write(c);
+            if(line.size()>8192) throw new IOException("HTTP line too long");
+        }
+        if(c==-1 && line.size()==0) return null;
+        return line.toString("UTF-8");
     }
 
     private String json(String s) {
