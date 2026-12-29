@@ -15,6 +15,7 @@ public class MainActivity extends Activity {
     private MediaRecorder recorder;
     private boolean recording=false;
     private TextView status;
+    private Button recButton;
     private LinearLayout list;
     private ServerSocket server;
     private volatile boolean serving=true;
@@ -22,10 +23,13 @@ public class MainActivity extends Activity {
 
     public void onCreate(Bundle b) {
         super.onCreate(b);
-        getWindow().setStatusBarColor(0xff123b63);
+        if (Build.VERSION.SDK_INT >= 21) getWindow().setStatusBarColor(0xff123b63);
         dir=new File(Environment.getExternalStorageDirectory(),"VoiceNotes");
         if(!dir.exists()) dir.mkdirs();
         buildUi();
+        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO, android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, 7);
+        }
         startServer();
         refresh();
     }
@@ -37,8 +41,8 @@ public class MainActivity extends Activity {
         LinearLayout root=new LinearLayout(this); root.setOrientation(1); root.setPadding(16,14,16,10); root.setBackgroundColor(0xfff3f6fa);
         TextView head=text("ההקלטות שלי",26); head.setTextColor(0xff123b63); root.addView(head);
         status=text("מכין את האפליקציה…",14); root.addView(status);
-        Button rec=new Button(this); rec.setText("●  התחל הקלטה"); rec.setTextSize(19); root.addView(rec);
-        rec.setOnClickListener(v->{ if(!recording) startRecording(); else stopRecording(); });
+        recButton=new Button(this); recButton.setText("●  התחל הקלטה"); recButton.setTextSize(19); root.addView(recButton);
+        recButton.setOnClickListener(v->{ if(!recording) startRecording(); else stopRecording(); });
         Button reload=new Button(this); reload.setText("רענון רשימה"); root.addView(reload); reload.setOnClickListener(v->refresh());
         TextView tip=text("העברה למחשב: חבר את שני המכשירים לאותה רשת Wi-Fi. פתח במחשב את תוכנת הייבוא והקלד את כתובת ה-IP שמופיעה כאן.",13); root.addView(tip);
         ScrollView scroll=new ScrollView(this); list=new LinearLayout(this); list.setOrientation(1); scroll.addView(list);
@@ -53,7 +57,7 @@ public class MainActivity extends Activity {
             recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
             recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC); recorder.setAudioEncodingBitRate(96000);
             recorder.setAudioSamplingRate(44100); recorder.setOutputFile(f.getAbsolutePath()); recorder.prepare(); recorder.start();
-            recording=true; ((Button)((LinearLayout)findViewById(android.R.id.content)).getChildAt(0)).setText("■  עצור הקלטה");
+            recording=true; recButton.setText("■  עצור הקלטה");
             status.setText("מקליט כעת…"); refresh();
         } catch(Exception e) { toast("לא ניתן להתחיל הקלטה: "+e.getMessage()); }
     }
@@ -61,9 +65,7 @@ public class MainActivity extends Activity {
         try { recorder.stop(); } catch(Exception ignored) {}
         try { recorder.release(); } catch(Exception ignored) {}
         recorder=null; recording=false;
-        Button b=(Button)((LinearLayout)findViewById(android.R.id.content)).getChildAt(0);
-        // Button is nested in the root content view.
-        b.setText("●  התחל הקלטה");
+        recButton.setText("●  התחל הקלטה");
         status.setText("ההקלטה נשמרה."); refresh();
     }
     private void toast(String s){ Toast.makeText(this,s,Toast.LENGTH_LONG).show(); }
@@ -90,7 +92,8 @@ public class MainActivity extends Activity {
         EditText input=new EditText(this); input.setSingleLine(true); input.setText(f.getName().replace(".m4a",""));
         new AlertDialog.Builder(this).setTitle("שם חדש להקלטה").setView(input)
           .setPositiveButton("שמור",(d,w)->{
-            String n=input.getText().toString().trim().replaceAll("[\\\\/:*?\\"<>|]","_");
+            String n=input.getText().toString().trim();
+            n=n.replace("/", "_").replace("\\\\", "_").replace(":", "_").replace("*", "_").replace("?", "_").replace("\\\"", "_").replace("<", "_").replace(">", "_").replace("|", "_");
             if(n.length()==0) return; File dest=new File(dir,n.endsWith(".m4a")?n:n+".m4a");
             if(dest.exists()) toast("כבר קיימת הקלטה בשם הזה");
             else if(f.renameTo(dest)) refresh(); else toast("לא הצלחתי לשנות את השם");
