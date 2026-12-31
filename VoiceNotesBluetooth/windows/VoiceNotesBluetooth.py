@@ -77,18 +77,23 @@ class App:
       x=line(s)
       if x=="END":break
       p=x.split()
-      if len(p)==4 and p[0]=="ITEM":items.append((p[1],int(p[2])))
-     for enc,size in items:
+      if len(p)==4 and p[0]=="ITEM":items.append((p[1],int(p[2]),int(p[3])))
+     for enc,size,modified in items:
       name=base64.urlsafe_b64decode(enc+"===").decode("utf-8")
       put(s,"GET "+enc);h=line(s)
       if not h.startswith("DATA "):continue
       audio=exact(s,int(h.split()[1]))
       local=os.path.join(ROOT,"transcripts",name.rsplit(".",1)[0]+".txt")
+      meta=local+".audio-meta"
       os.makedirs(os.path.dirname(local),exist_ok=True)
-      if os.path.exists(local):trans=open(local,encoding="utf-8").read()
+      stamp=str(size)+":"+str(modified)
+      try:cached=(open(meta,encoding="ascii").read()==stamp and os.path.exists(local))
+      except OSError:cached=False
+      if cached:trans=open(local,encoding="utf-8").read()
       else:
        self.logit("מתמלל "+name);trans=transcribe(self.cfg["key"],audio,name)
        with open(local,"w",encoding="utf-8") as f:f.write(trans)
+       with open(meta,"w",encoding="ascii") as f:f.write(stamp)
       raw=trans.encode("utf-8");put(s,"PUT "+enc+" "+str(len(raw)));s.write(raw);s.flush()
       if line(s)!="OK":raise RuntimeError("הטלפון לא אישר את התמלול")
       self.logit("הוחזר לטלפון: "+name)
