@@ -32,10 +32,10 @@ def transcribe(key,audio,filename):
  # separate /upload endpoint, which some filtered networks block.
  data={"contents":[{"parts":[
   {"inline_data":{"mime_type":mime,"data":base64.b64encode(audio).decode("ascii")}},
-  {"text":"תמלל את כל ההקלטה בעברית נאמנה למילים שנאמרו. הוסף פיסוק עברי תקין (פסיקים, נקודות, סימני שאלה וסימני קריאה לפי הצורך), חלק לפסקאות במקומות טבעיים, ותקן רק שגיאות זיהוי ברורות לפי ההקשר. אל תסכם, אל תשמיט חזרות או משפטים, אל תוסיף מידע ואל תכתוב הקדמה או הערות. החזר את התמלול בלבד."}
+  {"text":"תמלל את קובץ האודיו המצורף במלואו לעברית. החזר תמלול מדויק של כל הנאמר לפי הסדר. אל תסכם, אל תתרגם ואל תוסיף הסברים. הוסף פיסוק וחלוקה לפסקאות לפי הצורך. אם קטע אינו מובן, סמן [לא ברור] ואל תמציא מילים."}
  ]}]}
  req=urllib.request.Request(
-  "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+  "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent",
   data=json.dumps(data).encode("utf-8"),
   headers={"Content-Type":"application/json","x-goog-api-key":key},
   method="POST")
