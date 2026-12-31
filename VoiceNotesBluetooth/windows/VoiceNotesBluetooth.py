@@ -44,13 +44,42 @@ class App:
   ttk.Label(f,text="הקלטות Bluetooth – תמלול Gemini",font=("Arial",15,"bold")).pack(anchor="w")
   r=ttk.Frame(f);r.pack(fill="x",pady=8);ttk.Label(r,text="COM נכנס:").pack(side="left")
   self.port=tk.StringVar(value=self.cfg.get("port","COM5"));ttk.Entry(r,textvariable=self.port,width=12).pack(side="left",padx=6)
-  ttk.Label(f,text="מפתח Gemini:").pack(anchor="w");self.key=tk.StringVar(value=self.cfg.get("key",""));ttk.Entry(f,textvariable=self.key,show="*",width=65).pack(fill="x")
+  ttk.Label(f,text="מפתח Gemini:").pack(anchor="w")
+  self.key=tk.StringVar(value=self.cfg.get("key",""))
+  keyrow=ttk.Frame(f);keyrow.pack(fill="x")
+  self.key_entry=ttk.Entry(keyrow,textvariable=self.key,show="*",width=65)
+  self.key_entry.pack(side="left",fill="x",expand=True)
+  ttk.Button(keyrow,text="הדבק",command=self.paste_key).pack(side="left",padx=(6,0))
+  self.key_menu=tk.Menu(root,tearoff=0)
+  self.key_menu.add_command(label="הדבק",command=self.paste_key)
+  self.key_menu.add_command(label="העתק",command=lambda:self.key_entry.event_generate("<<Copy>>"))
+  self.key_menu.add_command(label="גזור",command=lambda:self.key_entry.event_generate("<<Cut>>"))
+  self.key_entry.bind("<Control-v>",self.paste_key)
+  self.key_entry.bind("<Control-V>",self.paste_key)
+  self.key_entry.bind("<Shift-Insert>",self.paste_key)
+  self.key_entry.bind("<Button-3>",self.show_key_menu)
+
   ttk.Button(f,text="שמור הגדרות",command=self.save).pack(anchor="e",pady=6)
   self.status=tk.StringVar(value="הזן מפתח Gemini והפעל קבלה. לאחר מכן התחבר מהטלפון.")
   ttk.Button(f,text="⬇  התחל לקבל הקלטות ולתמלל",command=self.start).pack(fill="x",pady=(8,10),ipady=8)
   ttk.Label(f,textvariable=self.status,wraplength=640).pack(anchor="w",pady=6)
   self.log=tk.Text(f,height=12);self.log.pack(fill="both",expand=True)
   if serial is None:self.status_set("התקן pyserial בעזרת install.bat")
+ def paste_key(self,event=None):
+  try:
+   value=self.root.clipboard_get()
+   try:
+    self.key_entry.delete("sel.first","sel.last")
+   except tk.TclError:
+    pass
+   self.key_entry.insert("insert",value.strip())
+   self.key_entry.focus_set()
+  except tk.TclError:
+   self.status_set("הלוח ריק. העתק תחילה את מפתח Gemini ואז לחץ הדבק.")
+  return "break"
+ def show_key_menu(self,event):
+  self.key_menu.tk_popup(event.x_root,event.y_root)
+  return "break"
  def status_set(self,value):
   self.root.after(0,lambda:self.status.set(value))
  def save(self):
