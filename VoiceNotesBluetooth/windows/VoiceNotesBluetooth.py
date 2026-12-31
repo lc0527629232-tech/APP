@@ -33,7 +33,7 @@ def transcribe(key,audio):
  return "".join(p.get("text","") for c in j.get("candidates",[]) for p in c.get("content",{}).get("parts",[])).strip()
 class App:
  def __init__(self,root):
-  self.root=root;self.cfg=readcfg();root.title("VoiceNotes Bluetooth + Gemini");root.geometry("560x390")
+  self.root=root;self.cfg=readcfg();self.running=False;root.title("VoiceNotes Bluetooth + Gemini");root.geometry("560x390")
   f=ttk.Frame(root,padding=14);f.pack(fill="both",expand=True)
   ttk.Label(f,text="הקלטות Bluetooth – תמלול Gemini",font=("Arial",15,"bold")).pack(anchor="w")
   r=ttk.Frame(f);r.pack(fill="x",pady=8);ttk.Label(r,text="COM נכנס:").pack(side="left")
@@ -44,7 +44,7 @@ class App:
   ttk.Label(f,textvariable=self.status,wraplength=520).pack(anchor="w",pady=8)
   self.log=tk.Text(f,height=10);self.log.pack(fill="both",expand=True)
   ttk.Button(f,text="התחל לקבל ולתמלל",command=self.start).pack(anchor="e",pady=7)
-  if serial is None:self.status.set("התקן pyserial בעזרת install.bat")
+  if serial is None:self.status_set("התקן pyserial בעזרת install.bat")
  def save(self):
   self.cfg={"port":self.port.get().strip(),"key":self.key.get().strip()}
   with open(CFG,"w",encoding="utf-8") as f:json.dump(self.cfg,f)
@@ -53,7 +53,7 @@ class App:
  def start(self):
   self.save()
   if not self.cfg["key"]:messagebox.showerror("Gemini","חסר מפתח Gemini");return
-  threading.Thread(target=self.worker,daemon=True).start()
+  if self.running:return\n  self.running=True\n  threading.Thread(target=self.worker,daemon=True).start()
  def worker(self):
   try:
    import serial
