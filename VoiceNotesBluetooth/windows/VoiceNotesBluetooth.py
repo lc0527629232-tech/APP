@@ -121,9 +121,17 @@ class App:
       put(s,"GET "+enc);h=line(s)
       if not h.startswith("DATA "):continue
       audio=exact(s,int(h.split()[1]))
-      local=os.path.join(ROOT,"transcripts",name.rsplit(".",1)[0]+".txt")
+      archive=os.path.join(ROOT,"VoiceNotes")
+      audio_dir=os.path.join(archive,"הקלטות")
+      text_dir=os.path.join(archive,"תמלולים")
+      os.makedirs(audio_dir,exist_ok=True)
+      os.makedirs(text_dir,exist_ok=True)
+      audio_path=os.path.join(audio_dir,os.path.basename(name))
+      local=os.path.join(text_dir,name.rsplit(".",1)[0]+".txt")
       meta=local+".audio-meta"
-      os.makedirs(os.path.dirname(local),exist_ok=True)
+      # Keep a local copy of every recording on the PC, alongside its transcript.
+      if not os.path.exists(audio_path) or os.path.getsize(audio_path)!=len(audio):
+       with open(audio_path,"wb") as af:af.write(audio)
       stamp=str(size)+":"+str(modified)
       try:cached=(open(meta,encoding="ascii").read()==stamp and os.path.exists(local))
       except OSError:cached=False
