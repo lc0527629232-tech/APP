@@ -1,0 +1,87 @@
+import base64,json,os,threading,time,urllib.request,tkinter as tk
+from tkinter import ttk,messagebox
+try: import serial
+except ImportError: serial=None
+ROOT=os.path.dirname(os.path.abspath(__file__)); CFG=os.path.join(ROOT,"settings.json")
+def readcfg():
+ try:return json.load(open(CFG,encoding="utf-8"))
+ except:return {"port":"COM5","key":""}
+def line(s):
+ b=bytearray()
+ while True:
+  c=s.read(1)
+  if not c:raise TimeoutError("Bluetooth timeout")
+  if c==b"\n":return b.decode("utf-8").rstrip("\r")
+  b+=c
+def put(s,x):s.write((x+"\n").encode());s.flush()
+def exact(s,n):
+ b=bytearray()
+ while len(b)<n:
+  x=s.read(min(8192,n-len(b)))
+  if not x:raise TimeoutError("העברת קובץ נקטעה")
+  b+=x
+ return bytes(b)
+def transcribe(key,audio):
+ boundary="----VNBoundary"
+ head=(f"--{boundary}\r\nContent-Disposition: form-data; name=\"metadata\"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+json.dumps({"mimeType":"audio/mp4"})+f"\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"audio.m4a\"\r\nContent-Type: audio/mp4\r\n\r\n").encode()
+ body=head+audio+f"\r\n--{boundary}--\r\n".encode()
+ req=urllib.request.Request("https://generativelanguage.googleapis.com/upload/v1beta/files?key="+key,data=body,headers={"Content-Type":"multipart/related; boundary="+boundary},method="POST")
+ with urllib.request.urlopen(req,timeout=180) as r:f=json.loads(r.read())["file"]
+ data={"contents":[{"parts":[{"file_data":{"mime_type":"audio/mp4","file_uri":f["uri"]}},{"text":"תמלל את ההקלטה במלואה בעברית. החזר טקסט בלבד."}]}]}
+ req=urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key="+key,data=json.dumps(data).encode(),headers={"Content-Type":"application/json"})
+ with urllib.request.urlopen(req,timeout=240) as r:j=json.loads(r.read())
+ return "".join(p.get("text","") for c in j.get("candidates",[]) for p in c.get("content",{}).get("parts",[])).strip()
+class App:
+ def __init__(self,root):
+  self.root=root;self.cfg=readcfg();root.title("VoiceNotes Bluetooth + Gemini");root.geometry("560x390")
+  f=ttk.Frame(root,padding=14);f.pack(fill="both",expand=True)
+  ttk.Label(f,text="הקלטות Bluetooth – תמלול Gemini",font=("Arial",15,"bold")).pack(anchor="w")
+  r=ttk.Frame(f);r.pack(fill="x",pady=8);ttk.Label(r,text="COM נכנס:").pack(side="left")
+  self.port=tk.StringVar(value=self.cfg.get("port","COM5"));ttk.Entry(r,textvariable=self.port,width=12).pack(side="left",padx=6)
+  ttk.Label(f,text="מפתח Gemini:").pack(anchor="w");self.key=tk.StringVar(value=self.cfg.get("key",""));ttk.Entry(f,textvariable=self.key,show="*",width=65).pack(fill="x")
+  ttk.Button(f,text="שמור הגדרות",command=self.save).pack(anchor="e",pady=6)
+  self.status=tk.StringVar(value="הזן מפתח Gemini והפעל קבלה. לאחר מכן התחבר מהטלפון.")
+  ttk.Label(f,textvariable=self.status,wraplength=520).pack(anchor="w",pady=8)
+  self.log=tk.Text(f,height=10);self.log.pack(fill="both",expand=True)
+  ttk.Button(f,text="התחל לקבל ולתמלל",command=self.start).pack(anchor="e",pady=7)
+  if serial is None:self.status.set("התקן pyserial בעזרת install.bat")
+ def save(self):
+  self.cfg={"port":self.port.get().strip(),"key":self.key.get().strip()}
+  with open(CFG,"w",encoding="utf-8") as f:json.dump(self.cfg,f)
+  self.status.set("ההגדרות נשמרו במחשב.")
+ def logit(self,x):self.root.after(0,lambda:(self.log.insert("end",x+"\n"),self.log.see("end")))
+ def start(self):
+  self.save()
+  if not self.cfg["key"]:messagebox.showerror("Gemini","חסר מפתח Gemini");return
+  threading.Thread(target=self.worker,daemon=True).start()
+ def worker(self):
+  try:
+   import serial
+   with serial.Serial(self.cfg["port"],115200,timeout=45,write_timeout=45) as s:
+    self.status.set("ממתין לחיבור מהטלפון ב-Bluetooth…")
+    while True:
+     put(s,"LIST");h=line(s)
+     if not h.startswith("COUNT "):raise RuntimeError("שגיאת פרוטוקול: "+h)
+     items=[]
+     while True:
+      x=line(s)
+      if x=="END":break
+      p=x.split()
+      if len(p)==4 and p[0]=="ITEM":items.append((p[1],int(p[2])))
+     for enc,size in items:
+      name=base64.urlsafe_b64decode(enc+"===").decode("utf-8")
+      put(s,"GET "+enc);h=line(s)
+      if not h.startswith("DATA "):continue
+      audio=exact(s,int(h.split()[1]))
+      local=os.path.join(ROOT,"transcripts",name.rsplit(".",1)[0]+".txt")
+      os.makedirs(os.path.dirname(local),exist_ok=True)
+      if os.path.exists(local):trans=open(local,encoding="utf-8").read()
+      else:
+       self.logit("מתמלל "+name);trans=transcribe(self.cfg["key"],audio)
+       with open(local,"w",encoding="utf-8") as f:f.write(trans)
+      raw=trans.encode("utf-8");put(s,"PUT "+enc+" "+str(len(raw)));s.write(raw);s.flush()
+      if line(s)!="OK":raise RuntimeError("הטלפון לא אישר את התמלול")
+      self.logit("הוחזר לטלפון: "+name)
+     self.status.set("סנכרון הושלם; בודק שוב בעוד 15 שניות.");time.sleep(15)
+  except Exception as e:self.status.set("שגיאה: "+str(e));self.logit(str(e))
+if __name__=="__main__":App(tk.Tk()).root.mainloop()
