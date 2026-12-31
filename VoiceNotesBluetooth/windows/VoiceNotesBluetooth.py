@@ -26,13 +26,14 @@ def exact(s,n):
   if not x:raise TimeoutError("העברת קובץ נקטעה")
   b+=x
  return bytes(b)
-def transcribe(key,audio):
+def transcribe(key,audio,filename):
+ mime="audio/wav" if filename.lower().endswith(".wav") else "audio/mp4"
  boundary="----VNBoundary"
- head=(f"--{boundary}\r\nContent-Disposition: form-data; name=\"metadata\"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+json.dumps({"mimeType":"audio/mp4"})+f"\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"audio.m4a\"\r\nContent-Type: audio/mp4\r\n\r\n").encode()
+ head=(f"--{boundary}\r\nContent-Disposition: form-data; name=\"metadata\"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+json.dumps({"mimeType":mime})+f"\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{filename}\"\r\nContent-Type: {mime}\r\n\r\n").encode()
  body=head+audio+f"\r\n--{boundary}--\r\n".encode()
  req=urllib.request.Request("https://generativelanguage.googleapis.com/upload/v1beta/files?key="+key,data=body,headers={"Content-Type":"multipart/related; boundary="+boundary},method="POST")
  with urllib.request.urlopen(req,timeout=180) as r:f=json.loads(r.read())["file"]
- data={"contents":[{"parts":[{"file_data":{"mime_type":"audio/mp4","file_uri":f["uri"]}},{"text":"תמלל את ההקלטה במלואה בעברית. החזר טקסט בלבד."}]}]}
+ data={"contents":[{"parts":[{"file_data":{"mime_type":mime,"file_uri":f["uri"]}},{"text":"תמלל את ההקלטה במלואה בעברית. החזר טקסט בלבד."}]}]}
  req=urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key="+key,data=json.dumps(data).encode(),headers={"Content-Type":"application/json"})
  with urllib.request.urlopen(req,timeout=240) as r:j=json.loads(r.read())
  return "".join(p.get("text","") for c in j.get("candidates",[]) for p in c.get("content",{}).get("parts",[])).strip()
@@ -86,7 +87,7 @@ class App:
       os.makedirs(os.path.dirname(local),exist_ok=True)
       if os.path.exists(local):trans=open(local,encoding="utf-8").read()
       else:
-       self.logit("מתמלל "+name);trans=transcribe(self.cfg["key"],audio)
+       self.logit("מתמלל "+name);trans=transcribe(self.cfg["key"],audio,name)
        with open(local,"w",encoding="utf-8") as f:f.write(trans)
       raw=trans.encode("utf-8");put(s,"PUT "+enc+" "+str(len(raw)));s.write(raw);s.flush()
       if line(s)!="OK":raise RuntimeError("הטלפון לא אישר את התמלול")
