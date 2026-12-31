@@ -1,8 +1,9 @@
-name: Build Voice Notes Wi-Fi APK
+name: Build VoiceNotes Wi-Fi APK
 on:
   push:
+    branches: [ main ]
     paths:
-      - 'VoiceNotesWiFi/**'\n      - '.github/workflows/**'
+      - 'VoiceNotesWiFi/**'
       - '.github/workflows/voicenotes-build.yml'
   workflow_dispatch:
 jobs:
@@ -21,8 +22,9 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Build debug APK
-        run: gradle assembleDebug
+        run: gradle --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: VoiceNotesWiFi-APK
           path: VoiceNotesWiFi/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
