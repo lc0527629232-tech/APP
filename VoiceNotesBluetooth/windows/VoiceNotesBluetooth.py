@@ -38,7 +38,7 @@ def transcribe(key,audio):
  return "".join(p.get("text","") for c in j.get("candidates",[]) for p in c.get("content",{}).get("parts",[])).strip()
 class App:
  def __init__(self,root):
-  self.root=root;self.cfg=readcfg();self.running=False;root.title("VoiceNotes Bluetooth + Gemini");root.geometry("560x390")
+  self.root=root;self.cfg=readcfg();self.running=False;root.title("VoiceNotes Bluetooth + Gemini");root.geometry("700x560");root.minsize(640,500)
   f=ttk.Frame(root,padding=14);f.pack(fill="both",expand=True)
   ttk.Label(f,text="הקלטות Bluetooth – תמלול Gemini",font=("Arial",15,"bold")).pack(anchor="w")
   r=ttk.Frame(f);r.pack(fill="x",pady=8);ttk.Label(r,text="COM נכנס:").pack(side="left")
@@ -46,9 +46,9 @@ class App:
   ttk.Label(f,text="מפתח Gemini:").pack(anchor="w");self.key=tk.StringVar(value=self.cfg.get("key",""));ttk.Entry(f,textvariable=self.key,show="*",width=65).pack(fill="x")
   ttk.Button(f,text="שמור הגדרות",command=self.save).pack(anchor="e",pady=6)
   self.status=tk.StringVar(value="הזן מפתח Gemini והפעל קבלה. לאחר מכן התחבר מהטלפון.")
-  ttk.Label(f,textvariable=self.status,wraplength=520).pack(anchor="w",pady=8)
-  self.log=tk.Text(f,height=10);self.log.pack(fill="both",expand=True)
-  ttk.Button(f,text="התחל לקבל ולתמלל",command=self.start).pack(anchor="e",pady=7)
+  ttk.Button(f,text="⬇  התחל לקבל הקלטות ולתמלל",command=self.start).pack(fill="x",pady=(8,10),ipady=8)
+  ttk.Label(f,textvariable=self.status,wraplength=640).pack(anchor="w",pady=6)
+  self.log=tk.Text(f,height=12);self.log.pack(fill="both",expand=True)
   if serial is None:self.status_set("התקן pyserial בעזרת install.bat")
  def status_set(self,value):
   self.root.after(0,lambda:self.status.set(value))
