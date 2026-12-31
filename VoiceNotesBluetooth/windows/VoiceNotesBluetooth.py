@@ -2,6 +2,11 @@ import base64,json,os,threading,time,urllib.request,tkinter as tk,ssl
 from tkinter import ttk,messagebox
 try: import serial
 except ImportError: serial=None
+try:
+ import truststore
+ truststore.inject_into_ssl()
+except Exception:
+ pass
 ROOT=os.path.dirname(os.path.abspath(__file__)); CFG=os.path.join(ROOT,"settings.json")
 def readcfg():
  try:return json.load(open(CFG,encoding="utf-8"))
@@ -45,6 +50,8 @@ class App:
   self.log=tk.Text(f,height=10);self.log.pack(fill="both",expand=True)
   ttk.Button(f,text="התחל לקבל ולתמלל",command=self.start).pack(anchor="e",pady=7)
   if serial is None:self.status_set("התקן pyserial בעזרת install.bat")
+ def status_set(self,value):
+  self.root.after(0,lambda:self.status.set(value))
  def save(self):
   self.cfg={"port":self.port.get().strip(),"key":self.key.get().strip()}
   with open(CFG,"w",encoding="utf-8") as f:json.dump(self.cfg,f)
@@ -53,12 +60,14 @@ class App:
  def start(self):
   self.save()
   if not self.cfg["key"]:messagebox.showerror("Gemini","חסר מפתח Gemini");return
-  if self.running:return\n  self.running=True\n  threading.Thread(target=self.worker,daemon=True).start()
+  if self.running:return
+  self.running=True
+  threading.Thread(target=self.worker,daemon=True).start()
  def worker(self):
   try:
    import serial
    with serial.Serial(self.cfg["port"],115200,timeout=45,write_timeout=45) as s:
-    self.status.set("ממתין לחיבור מהטלפון ב-Bluetooth…")
+    self.status_set("ממתין לחיבור מהטלפון ב-Bluetooth…")
     while True:
      put(s,"LIST");h=line(s)
      if not h.startswith("COUNT "):raise RuntimeError("שגיאת פרוטוקול: "+h)
