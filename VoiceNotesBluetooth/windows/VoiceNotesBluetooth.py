@@ -91,6 +91,7 @@ class App:
       raw=trans.encode("utf-8");put(s,"PUT "+enc+" "+str(len(raw)));s.write(raw);s.flush()
       if line(s)!="OK":raise RuntimeError("הטלפון לא אישר את התמלול")
       self.logit("הוחזר לטלפון: "+name)
-     self.status.set("סנכרון הושלם; בודק שוב בעוד 15 שניות.");time.sleep(15)
-  except Exception as e:self.status.set("שגיאה: "+str(e));self.logit(str(e))
+     self.status_set("סנכרון הושלם; בודק שוב בעוד 15 שניות.");time.sleep(15)
+  except Exception as e:self.status_set("שגיאה: "+str(e));self.logit(str(e))
+  finally:self.running=False
 if __name__=="__main__":App(tk.Tk()).root.mainloop()
