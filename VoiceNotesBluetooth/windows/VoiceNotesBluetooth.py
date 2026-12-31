@@ -28,23 +28,24 @@ def exact(s,n):
  return bytes(b)
 def transcribe(key,audio,filename):
  mime="audio/wav" if filename.lower().endswith(".wav") else "audio/mp4"
- boundary="----VNBoundary"
- head=(f"--{boundary}\r\nContent-Disposition: form-data; name=\"metadata\"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+json.dumps({"mimeType":mime})+f"\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{filename}\"\r\nContent-Type: {mime}\r\n\r\n").encode()
- body=head+audio+f"\r\n--{boundary}--\r\n".encode()
- req=urllib.request.Request("https://generativelanguage.googleapis.com/upload/v1beta/files?key="+key,data=body,headers={"Content-Type":"multipart/related; boundary="+boundary},method="POST")
+ # Send audio inline in a single generateContent request. This avoids the
+ # separate /upload endpoint, which some filtered networks block.
+ data={"contents":[{"parts":[
+  {"inline_data":{"mime_type":mime,"data":base64.b64encode(audio).decode("ascii")}},
+  {"text":"תמלל את ההקלטה במלואה בעברית. החזר טקסט בלבד."}
+ ]}]}
+ req=urllib.request.Request(
+  "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+  data=json.dumps(data).encode("utf-8"),
+  headers={"Content-Type":"application/json","x-goog-api-key":key},
+  method="POST")
  try:
-  with urllib.request.urlopen(req,timeout=180) as r:f=json.loads(r.read())["file"]
+  with urllib.request.urlopen(req,timeout=300) as r:j=json.loads(r.read())
  except urllib.error.HTTPError as e:
   detail=e.read().decode("utf-8","replace")[:1200]
-  raise RuntimeError("Gemini העלה שגיאת HTTP "+str(e.code)+". "+("תשובת השרת: "+detail if detail else "בדוק הרשאת גישה לכתובת Gemini ב-NetFree."))
- data={"contents":[{"parts":[{"file_data":{"mime_type":mime,"file_uri":f["uri"]}},{"text":"תמלל את ההקלטה במלואה בעברית. החזר טקסט בלבד."}]}]}
- req=urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key="+key,data=json.dumps(data).encode(),headers={"Content-Type":"application/json"})
- try:
-  with urllib.request.urlopen(req,timeout=240) as r:j=json.loads(r.read())
- except urllib.error.HTTPError as e:
-  detail=e.read().decode("utf-8","replace")[:1200]
-  raise RuntimeError("Gemini החזיר שגיאת HTTP "+str(e.code)+". "+("תשובת השרת: "+detail if detail else "בדוק הרשאת גישה לכתובת Gemini ב-NetFree."))
+  raise RuntimeError("Gemini החזיר שגיאת HTTP "+str(e.code)+". "+("תשובת השרת: "+detail if detail else "בדוק הרשאת גישה ל-Gemini API ב-NetFree."))
  return "".join(p.get("text","") for c in j.get("candidates",[]) for p in c.get("content",{}).get("parts",[])).strip()
+
 class App:
  def __init__(self,root):
   self.root=root;self.cfg=readcfg();self.running=False;root.title("VoiceNotes Bluetooth + Gemini");root.geometry("700x560");root.minsize(640,500)
