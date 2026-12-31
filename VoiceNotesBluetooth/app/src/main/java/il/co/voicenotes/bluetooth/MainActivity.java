@@ -1,5 +1,5 @@
 package il.co.voicenotes.bluetooth;
-import android.app.*;import android.os.*;import android.media.MediaRecorder;import android.bluetooth.*;import android.widget.*;import java.io.*;import java.util.*;import java.text.*;import java.util.UUID;
+import android.app.*;import android.os.*;import android.util.Base64;import android.media.MediaRecorder;import android.bluetooth.*;import android.widget.*;import java.io.*;import java.util.*;import java.text.*;import java.util.UUID;
 public class MainActivity extends Activity{
  File dir;MediaRecorder rec;boolean recording=false;TextView status;LinearLayout list;BluetoothSocket socket;volatile boolean alive=true;final UUID SPP=UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
  public void onCreate(Bundle b){super.onCreate(b);dir=new File(Environment.getExternalStorageDirectory(),"VoiceNotes");dir.mkdirs();ui();refresh();if(Build.VERSION.SDK_INT>=23&&checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO,android.Manifest.permission.WRITE_EXTERNAL_STORAGE,android.Manifest.permission.READ_EXTERNAL_STORAGE},9);}}
