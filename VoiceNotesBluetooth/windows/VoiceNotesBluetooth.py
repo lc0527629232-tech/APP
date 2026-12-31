@@ -1,4 +1,4 @@
-import base64,json,os,threading,time,urllib.request,tkinter as tk
+import base64,json,os,threading,time,urllib.request,tkinter as tk,ssl
 from tkinter import ttk,messagebox
 try: import serial
 except ImportError: serial=None
