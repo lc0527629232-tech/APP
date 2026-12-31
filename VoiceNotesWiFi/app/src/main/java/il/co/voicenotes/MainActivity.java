@@ -264,7 +264,7 @@ public class MainActivity extends Activity {
     }
 
     private void header(OutputStream o,int code,String type,long len)throws Exception {
-        String h="HTTP/1.1 "+code+" OK\\r\\nContent-Type: "+type+"\\r\\nContent-Length: "+len+"\\r\\nConnection: close\\r\\nAccess-Control-Allow-Origin: *\\r\\n\\r\\n";
+        String h="HTTP/1.1 "+code+" OK\r\nContent-Type: "+type+"\r\nContent-Length: "+len+"\r\nConnection: close\r\nAccess-Control-Allow-Origin: *\r\n\r\n";
         o.write(h.getBytes("UTF-8"));
     }
 
