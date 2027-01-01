@@ -12,7 +12,7 @@ PROMPT="""בצע תמלול מקצועי, מלא ונאמן למקור של הד
 
 תמלל את כל הנאמר בלי לסכם, לקצר, לתרגם או להשמיט משפטים וחזרות בעלות משמעות. שמור על הניסוח המקורי. תקן רק שגיאות זיהוי ברורות הנתמכות בצליל ובהקשר; אל תשלים מילים בניחוש.
 
-הוסף פיסוק עברי תקין וחלק לפסקאות טבעיות. אם מילה או קטע אינם מובנים, כתוב [לא ברור]. אל תוסיף כותרת, הקדמה, סיכום או הערות. החזר את התמלול בלבד."""
+הוסף פיסוק עברי תקין: נקודות, פסיקים, סימני שאלה וסימני קריאה במקומות המתאימים. חלק את התמלול לפסקאות טבעיות לפי נושא והפסקות בדיבור. אין להוסיף ניקוד (סימני תנועות) לאף מילה. אם מילה או קטע אינם מובנים, כתוב [לא ברור]. אל תוסיף כותרת, הקדמה, סיכום או הערות. החזר את התמלול בלבד."""
 
 def readcfg():
     try: return json.loads(CFG.read_text(encoding="utf-8"))
@@ -88,7 +88,7 @@ class App:
         self.cfg={"ip":self.ip.get().strip(),"key":self.key.get().strip(),"folder":self.folder.get().strip()}
         CFG.write_text(json.dumps(self.cfg,ensure_ascii=False,indent=2),encoding="utf-8")
         self.status.set("ההגדרות נשמרו במחשב.")
-    def log(self,s): self.root.after(0,lambda:(self.logbox.insert("end",s+"\n"),self.logbox.see("end")))
+    def log(self,s): self.root.after(0,lambda:(self.logbox.insert("end",s+"\\n"),self.logbox.see("end")))
     def start(self):
         self.save()
         if not self.cfg["key"]: messagebox.showerror("Gemini","חסר מפתח Gemini"); return
