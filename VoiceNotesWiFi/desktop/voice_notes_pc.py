@@ -88,7 +88,7 @@ class App:
         self.cfg={"ip":self.ip.get().strip(),"key":self.key.get().strip(),"folder":self.folder.get().strip()}
         CFG.write_text(json.dumps(self.cfg,ensure_ascii=False,indent=2),encoding="utf-8")
         self.status.set("ההגדרות נשמרו במחשב.")
-    def log(self,s): self.root.after(0,lambda:(self.logbox.insert("end",s+"\\n"),self.logbox.see("end")))
+    def log(self,s): self.root.after(0,lambda:(self.logbox.insert("end",s+"\n"),self.logbox.see("end")))
     def start(self):
         self.save()
         if not self.cfg["key"]: messagebox.showerror("Gemini","חסר מפתח Gemini"); return
