@@ -295,13 +295,13 @@ public class MainActivity extends Activity {
                 if(len<0||len>10*1024*1024||!audio.isFile()||!audio.getCanonicalFile().getParentFile().equals(dir.getCanonicalFile())){header(out,400,"text/plain",0);}
                 else{FileOutputStream fo=new FileOutputStream(transcriptFor(audio));byte[] buf=new byte[8192];int left=len;while(left>0){int z=in.read(buf,0,Math.min(left,buf.length));if(z<0)throw new EOFException();fo.write(buf,0,z);left-=z;}fo.close();byte[] ok="OK".getBytes("UTF-8");header(out,200,"text/plain; charset=utf-8",ok.length);out.write(ok);runOnUiThread(()->refresh());}
             } else if(path.equals("/list")){
-                File[] fs=dir.listFiles((d,n)->n.toLowerCase(Locale.US).endsWith(".m4a"));StringBuilder j=new StringBuilder("[");
+                File[] fs=dir.listFiles((d,n)->n.toLowerCase(Locale.US).endsWith(".aac")||n.toLowerCase(Locale.US).endsWith(".m4a"));StringBuilder j=new StringBuilder("[");
                 if(fs!=null)for(int i=0;i<fs.length;i++){if(i>0)j.append(",");j.append("{\\\"name\\\":\\\"").append(json(fs[i].getName())).append("\\\",\\\"size\\\":").append(fs[i].length()).append("}");}
                 j.append("]");byte[] data=j.toString().getBytes("UTF-8");header(out,200,"application/json; charset=utf-8",data.length);out.write(data);
             } else if(path.startsWith("/file?name=")){
                 String n=URLDecoder.decode(path.substring(11),"UTF-8");File f=new File(dir,n);
                 if(!f.isFile()||!f.getCanonicalFile().getParentFile().equals(dir.getCanonicalFile()))header(out,404,"text/plain",0);
-                else{header(out,200,"audio/aac",f.length());FileInputStream fi=new FileInputStream(f);byte[] buf=new byte[8192];int z;while((z=fi.read(buf))>0)out.write(buf,0,z);fi.close();}
+                else{header(out,200,f.getName().toLowerCase(Locale.US).endsWith(".aac")?"audio/aac":"audio/mp4",f.length());FileInputStream fi=new FileInputStream(f);byte[] buf=new byte[8192];int z;while((z=fi.read(buf))>0)out.write(buf,0,z);fi.close();}
             } else {byte[] msg="VoiceNotes WiFi server".getBytes("UTF-8");header(out,200,"text/plain",msg.length);out.write(msg);}
             out.flush();s.close();
         }catch(Exception e){try{s.close();}catch(Exception ignored){}}
