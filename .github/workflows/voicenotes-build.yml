@@ -28,3 +28,11 @@ jobs:
           name: VoiceNotesWiFi-APK
           path: VoiceNotesWiFi/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
+
+      - name: Package Windows desktop bridge
+        run: zip -j VoiceNotesWiFi-Desktop.zip desktop/voice_notes_pc.py desktop/start.bat desktop/install.bat desktop/README_HE.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VoiceNotesWiFi-Desktop
+          path: VoiceNotesWiFi/VoiceNotesWiFi-Desktop.zip
+          retention-days: 30
