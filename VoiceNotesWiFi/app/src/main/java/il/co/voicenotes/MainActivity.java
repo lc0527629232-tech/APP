@@ -33,6 +33,7 @@ public class MainActivity extends Activity {
 
     public void onCreate(Bundle b) {
         super.onCreate(b);
+        installCrashReporter();
         dir=new File(Environment.getExternalStorageDirectory(),"VoiceNotes");
         if(!dir.exists()) dir.mkdirs();
         night=getPreferences(0).getBoolean("night",false);
@@ -52,6 +53,58 @@ public class MainActivity extends Activity {
         }
         startServer();
         refresh();
+    }
+
+    // Writes uncaught Java crashes to shared storage so the user can send the report
+    // without USB debugging. Install this before initializing the UI or Wi-Fi server.
+    private void installCrashReporter() {
+        final Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+            public void uncaughtException(Thread thread, Throwable error) {
+                writeCrashReport(thread, error);
+                if (previous != null) {
+                    previous.uncaughtException(thread, error);
+                } else {
+                    android.os.Process.killProcess(android.os.Process.myPid());
+                }
+            }
+        });
+    }
+
+    private void writeCrashReport(Thread thread, Throwable error) {
+        File reportDir = new File(Environment.getExternalStorageDirectory(), "VoiceNotes");
+        File report = new File(reportDir, "crash-report.txt");
+        try {
+            if (!reportDir.exists()) reportDir.mkdirs();
+            PrintWriter out = new PrintWriter(new OutputStreamWriter(new FileOutputStream(report, false), "UTF-8"));
+            out.println("VoiceNotes crash report");
+            out.println("Time: " + new SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(new Date()));
+            out.println("Android SDK: " + Build.VERSION.SDK_INT);
+            out.println("Android release: " + Build.VERSION.RELEASE);
+            out.println("Device: " + Build.MANUFACTURER + " " + Build.MODEL);
+            out.println("Thread: " + (thread == null ? "unknown" : thread.getName()));
+            try {
+                android.content.pm.PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+                out.println("App version: " + info.versionName + " (" + info.versionCode + ")");
+            } catch (Exception ignored) {}
+            out.println();
+            out.println("FULL STACK TRACE:");
+            if (error != null) error.printStackTrace(out);
+            out.flush();
+            try { out.close(); } catch (Exception ignored) {}
+        } catch (Exception first) {
+            // Fallback to the app's private files directory if shared storage is unavailable.
+            try {
+                File fallback = new File(getFilesDir(), "crash-report.txt");
+                PrintWriter out = new PrintWriter(new OutputStreamWriter(new FileOutputStream(fallback, false), "UTF-8"));
+                out.println("VoiceNotes crash report (private fallback)");
+                out.println("Android SDK: " + Build.VERSION.SDK_INT);
+                out.println("Device: " + Build.MANUFACTURER + " " + Build.MODEL);
+                if (error != null) error.printStackTrace(out);
+                out.flush();
+                out.close();
+            } catch (Exception ignored) {}
+        }
     }
 
     private GradientDrawable shape(int color,int radius) {
