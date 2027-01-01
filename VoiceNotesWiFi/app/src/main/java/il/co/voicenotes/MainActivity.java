@@ -29,7 +29,9 @@ public class MainActivity extends Activity {
     private WaveView wave;
     private File playingFile;
     private File recordingTarget, recordingSegment;
-    private boolean appendRecording=false;
+    private boolean appendRecording=false, insertRecording=false;
+    private long insertPositionMs=0;
+    private File undoBackup=null;
     private SeekBar activeSeek;
     private Runnable seekTask;
 
@@ -153,7 +155,7 @@ public class MainActivity extends Activity {
             String stamp=new SimpleDateFormat("yyyyMMdd_HHmmss",Locale.US).format(new Date());
             recordingTarget = existing==null ? new File(dir,"הקלטה_"+stamp+".aac") : existing;
             recordingSegment = new File(dir,".segment_"+stamp+".aac");
-            appendRecording = existing!=null;
+            appendRecording = existing!=null && !insertRecording;
             recorder=new MediaRecorder();
             recorder.setAudioSource(MediaRecorder.AudioSource.MIC);
             recorder.setOutputFormat(MediaRecorder.OutputFormat.AAC_ADTS);
@@ -178,19 +180,82 @@ public class MainActivity extends Activity {
         recorder=null; recording=false;
         if(valid && recordingSegment!=null && recordingSegment.isFile() && recordingSegment.length()>0) {
             try {
-                FileInputStream in=new FileInputStream(recordingSegment);
-                FileOutputStream out=new FileOutputStream(recordingTarget,appendRecording);
-                byte[] buffer=new byte[8192]; int count;
-                while((count=in.read(buffer))!=-1) out.write(buffer,0,count);
-                out.flush(); out.close(); in.close();
-            } catch(Exception e) { toast("לא ניתן לצרף את קטע ההקלטה"); }
+                if(insertRecording) {
+                    insertAacAtPosition(recordingTarget,recordingSegment,insertPositionMs);
+                    toast("הקטע הוכנס למיקום שבחרת");
+                } else {
+                    FileInputStream in=new FileInputStream(recordingSegment);
+                    FileOutputStream out=new FileOutputStream(recordingTarget,appendRecording);
+                    byte[] buffer=new byte[8192]; int count;
+                    while((count=in.read(buffer))!=-1) out.write(buffer,0,count);
+                    out.flush(); out.close(); in.close();
+                }
+            } catch(Exception e) { toast("לא ניתן לשלב את קטע ההקלטה: "+e.getMessage()); }
         } else if(!valid) { toast("הקטע קצר מדי או שההקלטה נכשלה"); }
         if(recordingSegment!=null) recordingSegment.delete();
-        recordingSegment=null; recordingTarget=null; appendRecording=false;
+        recordingSegment=null; recordingTarget=null; appendRecording=false; insertRecording=false;
         if(timerTask!=null)handler.removeCallbacks(timerTask);
         recButton.setText("●  הקלט"); recButton.setBackgroundDrawable(shape(0xff16865b,14));
         recIndicator.setText("✓  ההקלטה נשמרה"); recIndicator.setTextColor(0xff16865b);
         wave.invalidate(); refresh();
+    }
+    private void startInsertion(File f,long positionMs) {
+        if(recording)return;
+        if(!f.getName().toLowerCase(Locale.US).endsWith(".aac")) { toast("אפשר להוסיף באמצע קובצי AAC בלבד"); return; }
+        insertRecording=true; insertPositionMs=Math.max(0,positionMs);
+        startRecording(f);
+    }
+
+    // Splice complete AAC-ADTS frames. At 44.1 kHz each frame is about 23 ms.
+    // The original is backed up first so the most recent insertion can be undone.
+    private void insertAacAtPosition(File original,File segment,long positionMs)throws Exception {
+        byte[] a=readAll(original), b=readAll(segment);
+        int[] af=adtsFrames(a), bf=adtsFrames(b);
+        if(af.length<2||bf.length<2) throw new IOException("AAC frame structure not recognized");
+        int sampleRate=adtsSampleRate(a,af[0]);
+        if(sampleRate<=0||sampleRate!=adtsSampleRate(b,bf[0])) throw new IOException("AAC format mismatch");
+        int frameIndex=(int)Math.max(0,Math.min(af.length-1,(positionMs*sampleRate)/(1024L*1000L)));
+        int cut=af[frameIndex];
+        File backup=new File(dir,original.getName()+".undo");
+        copyFile(original,backup); undoBackup=backup;
+        File temp=new File(dir,original.getName()+".splice");
+        FileOutputStream out=new FileOutputStream(temp);
+        out.write(a,0,cut);
+        out.write(b,0,b.length);
+        out.write(a,cut,a.length-cut);
+        out.flush();out.close();
+        if(!original.delete()||!temp.renameTo(original)) {
+            copyFile(backup,original);
+            throw new IOException("could not replace recording");
+        }
+    }
+    private byte[] readAll(File f)throws Exception {
+        ByteArrayOutputStream o=new ByteArrayOutputStream();FileInputStream in=new FileInputStream(f);
+        byte[] x=new byte[16384];int n;while((n=in.read(x))!=-1)o.write(x,0,n);in.close();return o.toByteArray();
+    }
+    private void copyFile(File from,File to)throws Exception {
+        FileInputStream in=new FileInputStream(from);FileOutputStream out=new FileOutputStream(to);
+        byte[] x=new byte[16384];int n;while((n=in.read(x))!=-1)out.write(x,0,n);out.flush();out.close();in.close();
+    }
+    private int[] adtsFrames(byte[] x)throws Exception {
+        ArrayList<Integer> offsets=new ArrayList<Integer>();int p=0;
+        while(p+7<=x.length) {
+            if((x[p]&255)!=255||((x[p+1]&0xf6)!=0xf0)) throw new IOException("invalid ADTS frame at "+p);
+            int len=((x[p+3]&3)<<11)|((x[p+4]&255)<<3)|((x[p+5]&0xe0)>>5);
+            if(len<7||p+len>x.length) throw new IOException("incomplete ADTS frame");
+            offsets.add(p);p+=len;
+        }
+        if(p!=x.length) throw new IOException("trailing AAC data");
+        offsets.add(x.length);int[] out=new int[offsets.size()];for(int i=0;i<out.length;i++)out[i]=offsets.get(i);return out;
+    }
+    private int adtsSampleRate(byte[] x,int p) {
+        int idx=(x[p+2]>>2)&15;int[] rates={96000,88200,64000,48000,44100,32000,24000,22050,16000,12000,11025,8000,7350};
+        return idx>=0&&idx<rates.length?rates[idx]:-1;
+    }
+    private void undoInsertion(File f) {
+        if(undoBackup==null||!undoBackup.isFile()){toast("אין הוספה שאפשר לבטל");return;}
+        try{copyFile(undoBackup,f);undoBackup.delete();undoBackup=null;refresh();toast("ההוספה האחרונה בוטלה");}
+        catch(Exception e){toast("לא ניתן לבטל את ההוספה");}
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
 
@@ -216,15 +281,17 @@ public class MainActivity extends Activity {
             SeekBar seek=new SeekBar(this); row.addView(seek,new LinearLayout.LayoutParams(-1,30));
             LinearLayout actions=new LinearLayout(this); actions.setGravity(Gravity.CENTER); actions.setOrientation(LinearLayout.HORIZONTAL);
             Button play=button("▶ השמע",0xff2868a8); actions.addView(play,new LinearLayout.LayoutParams(0,38,1)); play.setOnClickListener(v->playAudio(f,seek));
+            Button pause=button("Ⅱ השהה",0xff526a80); actions.addView(pause,new LinearLayout.LayoutParams(0,38,1)); pause.setOnClickListener(v->{if(player!=null&&f.equals(playingFile)){if(player.isPlaying()){player.pause();pause.setText("▶ המשך");}else{player.start();pause.setText("Ⅱ השהה");}}});
             Button stop=button("■ עצור",0xff526a80); actions.addView(stop,new LinearLayout.LayoutParams(0,38,1)); stop.setOnClickListener(v->stopPlayback());
             Button cont=button("＋ המשך",0xff16865b); actions.addView(cont,new LinearLayout.LayoutParams(0,38,1));
             cont.setOnClickListener(v->{
                 if(f.getName().toLowerCase(Locale.US).endsWith(".aac")) {
-                    new AlertDialog.Builder(this).setMessage("הקטע החדש יצורף לסוף הקובץ הקיים. להמשיך להקליט?").setPositiveButton("הקלט המשך",(d,w)->startRecording(f)).setNegativeButton("ביטול",null).show();
-                } else {
-                    toast("הקלטת M4A ישנה אינה ניתנת לצירוף. התחל הקלטה חדשה בפורמט AAC.");
-                }
+                    long pos=0; if(player!=null&&f.equals(playingFile))pos=player.getCurrentPosition(); else toast("בחר נקודה בפס ההתקדמות על ידי הפעלת ההקלטה וגרירת הפס");
+                    final long at=pos;
+                    new AlertDialog.Builder(this).setMessage("להקליט קטע ולהכניס אותו בנקודה שנבחרה?").setPositiveButton("הוסף כאן",(d,w)->{stopPlayback();startInsertion(f,at);}).setNegativeButton("ביטול",null).show();
+                } else toast("אפשר להוסיף באמצע קובצי AAC בלבד.");
             });
+            Button undo=button("↶ בטל",0xff8b5c36); actions.addView(undo,new LinearLayout.LayoutParams(0,38,0.8f)); undo.setOnClickListener(v->undoInsertion(f));
             Button rename=button("שם",0xff526a80); actions.addView(rename,new LinearLayout.LayoutParams(0,38,0.8f)); rename.setOnClickListener(v->renameFile(f));
             Button del=button("מחק",0xffb53a43); actions.addView(del,new LinearLayout.LayoutParams(0,38,0.8f)); del.setOnClickListener(v->confirmDelete(f));
             row.addView(actions);
