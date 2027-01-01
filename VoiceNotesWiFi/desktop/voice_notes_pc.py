@@ -21,7 +21,7 @@ def request(url, data=None, headers=None, method=None, timeout=300):
     req=urllib.request.Request(url,data=data,headers=headers or {},method=method)
     with urllib.request.urlopen(req,timeout=timeout) as res: return res.read(),dict(res.headers)
 def gemini_transcribe(key,audio,name,log):
-    mime="audio/wav" if name.lower().endswith(".wav") else "audio/mp4"
+    mime="audio/wav" if name.lower().endswith(".wav") else ("audio/aac" if name.lower().endswith(".aac") else "audio/mp4")
     # Prefer the Gemini Files API for long recordings. If a filtered network blocks
     # uploads, fall back to inline audio when the request is small enough.
     uri=None; file_name=None
