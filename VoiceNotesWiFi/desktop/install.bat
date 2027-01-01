@@ -1,8 +1,20 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-echo VoiceNotes Wi-Fi + Gemini
-echo משתמש ב-Python 3 המותקן במחשב. אין צורך בחבילות חיצוניות.
+echo ==========================================
+echo   VoiceNotes - Wi-Fi + Gemini
+echo ==========================================
+where py >nul 2>nul
+if errorlevel 1 (
+  echo לא נמצא Python Launcher.
+  echo יש להתקין Python 3 ולהפעיל את האפשרות Python Launcher.
+  pause
+  exit /b 1
+)
 py -3 --version
-if errorlevel 1 echo לא נמצא Python. התקן Python 3.11 ומעלה.
-pause
+if errorlevel 1 (
+  echo לא ניתן להפעיל Python 3.
+  pause
+  exit /b 1
+)
+call start.bat
