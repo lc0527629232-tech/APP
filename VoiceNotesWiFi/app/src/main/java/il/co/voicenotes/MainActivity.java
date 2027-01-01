@@ -197,7 +197,7 @@ public class MainActivity extends Activity {
     private void refresh() {
         if(list==null)return;
         list.removeAllViews();
-        File[] fs=dir.listFiles((d,n)->n.toLowerCase(Locale.US).endsWith(".aac"));
+        File[] fs=dir.listFiles((d,n)->n.toLowerCase(Locale.US).(n.toLowerCase(Locale.US).endsWith(".aac")||n.toLowerCase(Locale.US).endsWith(".m4a")));
         if(fs==null)fs=new File[0];
         Arrays.sort(fs,(a,b)->{long x=b.lastModified(),y=a.lastModified();return x<y?-1:(x==y?0:1);});
         for(File f:fs) {
@@ -218,7 +218,13 @@ public class MainActivity extends Activity {
             Button play=button("▶ השמע",0xff2868a8); actions.addView(play,new LinearLayout.LayoutParams(0,38,1)); play.setOnClickListener(v->playAudio(f,seek));
             Button stop=button("■ עצור",0xff526a80); actions.addView(stop,new LinearLayout.LayoutParams(0,38,1)); stop.setOnClickListener(v->stopPlayback());
             Button cont=button("＋ המשך",0xff16865b); actions.addView(cont,new LinearLayout.LayoutParams(0,38,1));
-            cont.setOnClickListener(v->new AlertDialog.Builder(this).setMessage("הקטע החדש יצורף לסוף הקובץ הקיים. להמשיך להקליט?").setPositiveButton("הקלט המשך",(d,w)->startRecording(f)).setNegativeButton("ביטול",null).show());
+            cont.setOnClickListener(v->{
+                if(f.getName().toLowerCase(Locale.US).endsWith(".aac")) {
+                    new AlertDialog.Builder(this).setMessage("הקטע החדש יצורף לסוף הקובץ הקיים. להמשיך להקליט?").setPositiveButton("הקלט המשך",(d,w)->startRecording(f)).setNegativeButton("ביטול",null).show();
+                } else {
+                    toast("הקלטת M4A ישנה אינה ניתנת לצירוף. התחל הקלטה חדשה בפורמט AAC.");
+                }
+            });
             Button rename=button("שם",0xff526a80); actions.addView(rename,new LinearLayout.LayoutParams(0,38,0.8f)); rename.setOnClickListener(v->renameFile(f));
             Button del=button("מחק",0xffb53a43); actions.addView(del,new LinearLayout.LayoutParams(0,38,0.8f)); del.setOnClickListener(v->confirmDelete(f));
             row.addView(actions);
@@ -226,7 +232,7 @@ public class MainActivity extends Activity {
         }
         if(fs.length==0)list.addView(text("עדיין אין הקלטות. לחץ על הקלט כדי להתחיל.",14));
     }
-    private File transcriptFor(File f){return new File(dir,f.getName().replaceAll("(?i)\\.aac$",".txt"));}
+    private File transcriptFor(File f){return new File(dir,f.getName().replaceAll("(?i)\\.(aac|m4a)$",".txt"));}
     private String readPreview(File f) {
         try {BufferedReader r=new BufferedReader(new InputStreamReader(new FileInputStream(f),"UTF-8"));StringBuilder b=new StringBuilder();String s;while((s=r.readLine())!=null){if(b.length()>0)b.append("\\n");b.append(s);if(b.length()>500)break;}r.close();return b.length()==0?"התמלול ריק":b.toString();}
         catch(Exception e){return "לא ניתן לטעון תצוגה מקדימה";}
@@ -258,7 +264,7 @@ public class MainActivity extends Activity {
         EditText input=new EditText(this);input.setSingleLine(true);input.setText(f.getName().replaceAll("(?i)\\.aac$",""));
         new AlertDialog.Builder(this).setTitle("שם חדש להקלטה").setView(input).setPositiveButton("שמור",(d,w)->{
             String n=input.getText().toString().trim().replaceAll("[\\\\/:*?\\\"<>|]","_");if(n.length()==0)return;
-            File dest=new File(dir,n.toLowerCase(Locale.US).endsWith(".aac")?n:n+".aac");
+            String ext=f.getName().toLowerCase(Locale.US).endsWith(".m4a")?".m4a":".aac"; File dest=new File(dir,n.toLowerCase(Locale.US).endsWith(".aac")||n.toLowerCase(Locale.US).endsWith(".m4a")?n:n+ext);
             if(dest.exists()){toast("כבר קיימת הקלטה בשם הזה");return;}
             if(f.renameTo(dest)){File old=transcriptFor(f);if(old.exists())old.renameTo(transcriptFor(dest));refresh();}else toast("לא ניתן לשנות שם");
         }).setNegativeButton("ביטול",null).show();
