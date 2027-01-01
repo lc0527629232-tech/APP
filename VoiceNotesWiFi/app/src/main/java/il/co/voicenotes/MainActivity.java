@@ -197,7 +197,7 @@ public class MainActivity extends Activity {
     private void refresh() {
         if(list==null)return;
         list.removeAllViews();
-        File[] fs=dir.listFiles((d,n)->n.toLowerCase(Locale.US).(n.toLowerCase(Locale.US).endsWith(".aac")||n.toLowerCase(Locale.US).endsWith(".m4a")));
+        File[] fs=dir.listFiles((d,n)->n.toLowerCase(Locale.US).endsWith(".aac")||n.toLowerCase(Locale.US).endsWith(".m4a"));
         if(fs==null)fs=new File[0];
         Arrays.sort(fs,(a,b)->{long x=b.lastModified(),y=a.lastModified();return x<y?-1:(x==y?0:1);});
         for(File f:fs) {
