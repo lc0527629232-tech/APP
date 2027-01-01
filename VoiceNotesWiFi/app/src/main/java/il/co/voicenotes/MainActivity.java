@@ -38,8 +38,17 @@ public class MainActivity extends Activity {
         night=getPreferences(0).getBoolean("night",false);
         if(Build.VERSION.SDK_INT>=21) getWindow().setStatusBarColor(0xff123b63);
         buildUi();
-        if(Build.VERSION.SDK_INT>=23 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO,android.Manifest.permission.WRITE_EXTERNAL_STORAGE},7);
+        // Use reflection for Android 6+ runtime permissions. Direct references to
+        // Activity.checkSelfPermission/requestPermissions can break verification on Android 4.x.
+        if(Build.VERSION.SDK_INT>=23) {
+            try {
+                java.lang.reflect.Method check=Activity.class.getMethod("checkSelfPermission",String.class);
+                int granted=((Integer)check.invoke(this,android.Manifest.permission.RECORD_AUDIO)).intValue();
+                if(granted!=android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    java.lang.reflect.Method request=Activity.class.getMethod("requestPermissions",String[].class,int.class);
+                    request.invoke(this,new Object[]{new String[]{android.Manifest.permission.RECORD_AUDIO,android.Manifest.permission.WRITE_EXTERNAL_STORAGE},7});
+                }
+            } catch(Exception ignored) {}
         }
         startServer();
         refresh();
