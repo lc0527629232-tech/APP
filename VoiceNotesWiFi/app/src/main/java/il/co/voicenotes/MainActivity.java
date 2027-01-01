@@ -3,6 +3,7 @@ package il.co.voicenotes;
 import android.app.*;
 import android.os.*;
 import android.media.MediaRecorder;
+import android.media.MediaPlayer;
 import android.widget.*;
 import android.view.*;
 import java.io.*;
@@ -13,6 +14,7 @@ import java.util.*;
 public class MainActivity extends Activity {
     private File dir;
     private MediaRecorder recorder;
+    private MediaPlayer player;
     private boolean recording=false;
     private TextView status;
     private Button recButton;
@@ -95,31 +97,42 @@ public class MainActivity extends Activity {
         Arrays.sort(fs,(a,b)->Long.compare(b.lastModified(),a.lastModified()));
         for(File f:fs) {
             LinearLayout row=new LinearLayout(this);
-            row.setOrientation(1); row.setPadding(8,8,8,8);
+            row.setOrientation(1); row.setPadding(7,6,7,6);
             row.setBackgroundColor(0xffffffff);
-            TextView name=text(f.getName()+"\n"+(f.length()/1024)+" KB",15);
+            TextView name=text(f.getName()+"  |  "+(f.length()/1024)+" KB",14);
             row.addView(name);
+            File transcript=new File(dir,f.getName().replaceAll("(?i)\\.m4a$",".txt"));
+            if(transcript.isFile()) {
+                String preview="";
+                try { BufferedReader br=new BufferedReader(new InputStreamReader(new FileInputStream(transcript),"UTF-8")); String ln; while((ln=br.readLine())!=null && preview.length()<420) preview+=ln+"\\n"; br.close(); } catch(Exception ignored) {}
+                TextView pv=text(preview.trim(),13); pv.setMaxLines(4); pv.setEllipsize(android.text.TextUtils.TruncateAt.END); pv.setBackgroundColor(0xffedf4fa); row.addView(pv);
+                pv.setOnClickListener(v->showText(transcript));
+                Button full=new Button(this); full.setText("▤ פתח תמלול מלא"); full.setOnClickListener(v->showText(transcript)); row.addView(full);
+            } else row.addView(text("ממתין לתמלול מהמחשב",11));
             LinearLayout actions=new LinearLayout(this);
-            Button rename=new Button(this); rename.setText("שינוי שם");
-            rename.setOnClickListener(v->renameFile(f));
-            Button delete=new Button(this); delete.setText("מחיקה");
-            delete.setOnClickListener(v->confirmDelete(f));
-            actions.addView(rename);
-            actions.addView(delete);
-            row.addView(actions);
+            Button play=new Button(this); play.setText("▶ השמע"); play.setOnClickListener(v->playAudio(f));
+            Button rename=new Button(this); rename.setText("שינוי שם"); rename.setOnClickListener(v->renameFile(f));
+            Button delete=new Button(this); delete.setText("מחיקה"); delete.setOnClickListener(v->confirmDelete(f));
+            actions.addView(play); actions.addView(rename); actions.addView(delete); row.addView(actions);
             list.addView(row);
-            View gap=new View(this);
-            gap.setLayoutParams(new LinearLayout.LayoutParams(1,8));
-            list.addView(gap);
+            View gap=new View(this); gap.setLayoutParams(new LinearLayout.LayoutParams(1,7)); list.addView(gap);
         }
         if(fs.length==0) list.addView(text("אין הקלטות",15));
+    }
+    private void playAudio(File f) {
+        try { if(player!=null){player.release();player=null;} player=new MediaPlayer(); player.setDataSource(f.getAbsolutePath()); player.setOnCompletionListener(mp->{mp.release();player=null;}); player.prepare(); player.start(); }
+        catch(Exception e){toast("לא ניתן להשמיע את ההקלטה");}
+    }
+    private void showText(File f) {
+        try { BufferedReader br=new BufferedReader(new InputStreamReader(new FileInputStream(f),"UTF-8")); StringBuilder b=new StringBuilder(); String s; while((s=br.readLine())!=null)b.append(s).append("\\n"); br.close(); TextView t=text(b.toString(),16); ScrollView sc=new ScrollView(this); sc.addView(t); new AlertDialog.Builder(this).setTitle("תמלול ההקלטה").setView(sc).setPositiveButton("סגור",null).show(); }
+        catch(Exception e){toast("לא ניתן לפתוח את התמלול");}
     }
 
     private void confirmDelete(File f) {
         new AlertDialog.Builder(this)
             .setMessage("למחוק את ההקלטה?")
             .setPositiveButton("מחק",(d,w)->{
-                if(f.exists() && f.delete()) refresh();
+                if(f.exists() && f.delete()) { File tx=new File(dir,f.getName().replaceAll("(?i)\\.m4a$",".txt")); if(tx.exists())tx.delete(); refresh(); }
                 else toast("לא ניתן למחוק את ההקלטה");
             })
             .setNegativeButton("ביטול",null)
@@ -137,7 +150,7 @@ public class MainActivity extends Activity {
             if(n.length()==0) return;
             File dest=new File(dir,n.endsWith(".m4a")?n:n+".m4a");
             if(dest.exists()) toast("כבר קיימת הקלטה בשם הזה");
-            else if(f.renameTo(dest)) refresh();
+            else if(f.renameTo(dest)) { File tx=new File(dir,f.getName().replaceAll("(?i)\\.m4a$",".txt")); if(tx.exists())tx.renameTo(new File(dir,dest.getName().replaceAll("(?i)\\.m4a$",".txt"))); refresh(); }
             else toast("לא הצלחתי לשנות את השם");
           }).setNegativeButton("ביטול",null).show();
     }
