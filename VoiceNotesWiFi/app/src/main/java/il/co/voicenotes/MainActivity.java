@@ -121,7 +121,7 @@ public class MainActivity extends Activity {
         list.removeAllViews();
         File[] fs=dir.listFiles((d,n)->n.toLowerCase(Locale.US).endsWith(".m4a"));
         if(fs==null)fs=new File[0];
-        Arrays.sort(fs,(a,b)->Long.compare(b.lastModified(),a.lastModified()));
+        Arrays.sort(fs,(a,b)->{long x=b.lastModified(),y=a.lastModified();return x<y?-1:(x==y?0:1);});
         for(File f:fs) {
             LinearLayout row=new LinearLayout(this); row.setOrientation(1); row.setPadding(9,7,9,7); row.setBackgroundDrawable(shape(card(),14));
             TextView name=text(new SimpleDateFormat("dd/MM/yyyy HH:mm",Locale.getDefault()).format(new Date(f.lastModified()))+"  •  "+f.getName()+"  •  "+(f.length()/1024)+" KB",12);
