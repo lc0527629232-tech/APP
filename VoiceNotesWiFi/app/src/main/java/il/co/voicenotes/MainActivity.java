@@ -289,7 +289,7 @@ public class MainActivity extends Activity {
     private void header(OutputStream o,int code,String type,long len)throws Exception{o.write(("HTTP/1.1 "+code+" OK\r\nContent-Type: "+type+"\r\nContent-Length: "+len+"\r\nConnection: close\r\nAccess-Control-Allow-Origin: *\r\n\r\n").getBytes("UTF-8"));}
     class WaveView extends View {
         Paint p=new Paint(3);WaveView(){super(MainActivity.this);}
-        protected void onDraw(Canvas c){super.onDraw(c);float w=getWidth(),h=getHeight(),mid=h/2;int bars=48;for(int i=0;i<bars;i++){float phase=(float)(Math.sin(i*.72+System.currentTimeMillis()/180.0)*.35+.65);float bh=(recording?12:4)*phase;p.setColor(recording?0xffe04e59:0xff8aa5bd);c.drawRoundRect(i*(w/bars)+2,mid-bh,i*(w/bars)+w/bars-2,mid+bh,3,3,p);}}
+        protected void onDraw(Canvas c){super.onDraw(c);float w=getWidth(),h=getHeight(),mid=h/2;int bars=48;for(int i=0;i<bars;i++){float phase=(float)(Math.sin(i*.72+System.currentTimeMillis()/180.0)*.35+.65);float bh=(recording?12:4)*phase;p.setColor(recording?0xffe04e59:0xff8aa5bd);c.drawRoundRect(new android.graphics.RectF(i*(w/bars)+2,mid-bh,i*(w/bars)+w/bars-2,mid+bh),3,3,p);}}
     }
     protected void onDestroy(){serving=false;try{if(server!=null)server.close();}catch(Exception ignored){}if(recording)stopRecording();stopPlayback();super.onDestroy();}
 }
