@@ -3,7 +3,7 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.INTERNET"/>
-    <application android:allowBackup="false" android:label="הקלטות שלי" android:theme="@android:style/Theme.Holo.Light.NoActionBar">
+    <application android:allowBackup="false" android:label="הקלטות שלי" android:icon="@drawable/ic_launcher" android:theme="@android:style/Theme.Holo.Light.NoActionBar">
         <activity android:name=".MainActivity" android:screenOrientation="portrait" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity>
